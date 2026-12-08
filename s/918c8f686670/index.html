@@ -18,6 +18,11 @@
   .meta { color: #4b5563; font-size: 12px; margin-bottom: 14px; }
   .meta a { color: #1d4ed8; text-decoration: none; }
   .meta a:hover { text-decoration: underline; }
+  .sync-ind { margin-left: 8px; font-size: 11px; color: #9ca3af; display: inline-flex; align-items: center; gap: 4px; vertical-align: baseline; }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: #9ca3af; }
+  .sync-dot.ok { background: #10b981; opacity: 0.7; }
+  .sync-dot.warn { background: #f59e0b; }
+  .sync-ind a { color: #6b7280; text-decoration: underline; cursor: pointer; }
   h2 {
     margin: 22px 0 10px 0; font-size: 14.5px; font-weight: 700;
     border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;
@@ -232,14 +237,45 @@ let vidRaf = null;
 let curTraceId = null;
 let pfReady = false, pfMounted = false, lastLoadedKey = "", pingTimer = null;
 
-const ASSET_VER = "20261208b";
-function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}?v=${ASSET_VER}` : ""; }
+const PAGE_VER = "20261208-1645";
+const SHOWCASE_TOKEN = "918c8f686670";
+function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}?v=${PAGE_VER}` : ""; }
 function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
 
 function renderMeta() {
   const m = DATA.meta;
   document.getElementById("meta-line").innerHTML =
-    `${m.model} · ${m.gpu} · <a href="${m.pr_url}" target="_blank">${m.pr_commit}</a>`;
+    `${m.model} · ${m.gpu} · <a href="${m.pr_url}" target="_blank">${m.pr_commit}</a><span id="sync-ind" class="sync-ind"></span>`;
+}
+
+async function checkSyncStatus() {
+  const el = document.getElementById("sync-ind");
+  if (!el) return;
+  const bust = Date.now();
+  const fetchVer = async (u) => {
+    try {
+      const r = await fetch(`${u}?t=${bust}`, { cache: "no-store" });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && j.ver ? String(j.ver) : null;
+    } catch (_) { return null; }
+  };
+  const [pagesVer, gitVer] = await Promise.all([
+    fetchVer("./build.json"),
+    fetchVer(`https://raw.githubusercontent.com/mglyn/public-showcase/main/s/${SHOWCASE_TOKEN}/build.json`),
+  ]);
+  const tip = `page=${PAGE_VER} · pages=${pagesVer || "?"} · git=${gitVer || "?"}`;
+  if (pagesVer && pagesVer !== PAGE_VER) {
+    el.title = tip;
+    el.innerHTML = `<i class="sync-dot warn"></i><a onclick="location.replace(location.pathname+'?v='+encodeURIComponent('${pagesVer}'))">new build · refresh</a>`;
+  } else if (gitVer && pagesVer && gitVer !== pagesVer) {
+    el.title = tip;
+    el.innerHTML = `<i class="sync-dot warn"></i>deploying…`;
+    setTimeout(checkSyncStatus, 10000);
+  } else if (pagesVer) {
+    el.title = tip;
+    el.innerHTML = `<i class="sync-dot ok"></i>synced`;
+  }
 }
 
 /* Section 1: Unified Dual Synchronized Video Players */
@@ -536,6 +572,7 @@ window.closePerfetto = function() {
 };
 
 renderMeta();
+checkSyncStatus();
 renderHcTable();
 initVideoEvents();
 renderHcPlayer();
