@@ -1,0 +1,36 @@
+---
+name: public-showcase-publish
+description: >-
+  Publish standalone, zero-server public showcase pages (PR visual comparisons,
+  GPU Perfetto profiling reports, video/image A/B comparisons, paper or ablation
+  demos) to mglyn/public-showcase at opaque /s/<12-hex-token>/ URLs using the
+  canonical light engineering profile style. Use whenever asked to publish or
+  share a visual comparison, profile report, or demo webpage instead of uploading
+  heavy media to mgl_tencent.
+---
+
+# Public Showcase Publisher (`mglyn/public-showcase`)
+
+Use this skill whenever the user asks to create, update, or share a visual comparison page, GPU Perfetto profile report, PR demo, or ablation gallery. **Never upload heavy MP4s or PNG galleries to `mgl_tencent` (4 Mbps pipe / 11 GB free disk).**
+
+## Mandatory Rules
+
+1. **Opaque Standalone Single Page (`/s/<12-hex-token>/`)**:
+   - Every showcase gets a random 12-hex directory: `TOKEN=$(python3 -c "import secrets; print(secrets.token_hex(6))")` (unless updating an existing token explicitly requested by the user).
+   - Store EVERYTHING self-contained inside `s/<token>/index.html` and `s/<token>/assets/...`.
+   - Use **100% relative `./assets/...` paths** (works identically on GitHub Pages and Cloudflare Pages Private Repo with zero code changes).
+   - Include `<meta name="robots" content="noindex, nofollow" />`.
+   - **Zero overview / zero backlinks**: Never link to root `/`, GitHub repo, or other showcases. Never modify root `index.html` / `404.html` / `robots.txt` to list showcases.
+2. **Canonical Visual Style**:
+   - Match the crisp light engineering profile style (white `#ffffff` background, `#111827` text, `#e5e7eb` borders, `#f9fafb` table headers, `#047857` `.pass` highlights, `max-width: 1520px`, `font-size: 13px`, `tabular-nums`).
+   - Reference an existing page under `s/*/index.html` in the `public-showcase` repo for the exact CSS, video slow-mo/frame-step controls, synchronized A/B curtain slider, and embedded Perfetto iframe handshake.
+3. **Media Optimization (Mandatory Before Commit)**:
+   - Run `scripts/optimize_media.py --out-dir s/<token>/assets [--videos-dir ...] [--photos-dir ...] [--diag-dir ...]`:
+     - Videos: `libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart -an` + WebP `poster` (`~50 KB`) + `<video preload="none">`.
+     - A/B Photos: two-tier WebP (`*_fast.webp` `q=88` for fit-to-screen; `*_lossless.webp` 100% bit-exact lossless auto-loaded on `1:1`/`2×` zoom).
+   - Perfetto traces: compress as `.json.gz` / `.pftrace.gz` under `s/<token>/assets/traces/` and load into `<iframe src="https://ui.perfetto.dev/#!/?mode=embedded">` via `PING` → `PONG` → `postMessage` `ArrayBuffer`.
+4. **Multi-Machine Safe Git Push (`mglyn` Identity)**:
+   - Reuse local repo (`/home/wangfuyin/experiments/public-showcase` or `$HOME/public-showcase`), cloning `https://github.com/mglyn/public-showcase.git` if absent.
+   - Always `git pull --rebase origin main` before committing (unique `s/<token>/` folders never conflict across machines).
+   - Always commit with Author & Committer `mglyn <1203789601@qq.com>` and `-s` (DCO), verify `git log -n 2 --format="%h %an <%ae> | %cn <%ce> | %s"`, push to `origin main`, and verify the live URL `https://mglyn.github.io/public-showcase/s/<token>/` returns `HTTP 200` before replying.
+   - Record the mapping in local gitignored `LOCAL_LINKS.md` (never commit secret link lists to the public repo).
