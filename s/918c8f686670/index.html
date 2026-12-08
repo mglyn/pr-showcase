@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
-<title>MiniMax-H3 Video VAE · Window-Register + 16px Deblocking (SM80 对比与 Perfetto Profile)</title>
+<title>MiniMax-H3 Video VAE · Window-Register (vllm-omni main vs PR #10)</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -15,22 +15,19 @@
   }
   .wrap { max-width: 1520px; margin: 0 auto; }
   h1 { margin: 0 0 4px 0; font-size: 18px; font-weight: 700; }
-  .meta { color: #4b5563; font-size: 12px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .meta { color: #4b5563; font-size: 12px; margin-bottom: 14px; }
   .meta a { color: #1d4ed8; text-decoration: none; }
   .meta a:hover { text-decoration: underline; }
   h2 {
-    margin: 22px 0 8px 0; font-size: 14.5px; font-weight: 700;
+    margin: 22px 0 10px 0; font-size: 14.5px; font-weight: 700;
     border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
-  .sub-note { font-size: 12px; font-weight: 400; color: #6b7280; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   button, select {
     font: inherit; font-size: 12.5px; padding: 4px 10px;
     border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; cursor: pointer;
   }
   button:hover, select:hover { border-color: #6b7280; }
-  button.active { background: #111827; color: #fff; border-color: #111827; }
   code { background: #f3f4f6; padding: 1px 5px; border-radius: 3px; font-size: 11.8px; color: #1f2937; }
   table { width: 100%; border-collapse: collapse; font-size: 12.2px; font-variant-numeric: tabular-nums; }
   th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap; }
@@ -43,207 +40,126 @@
   .warn { color: #b45309; font-weight: 600; }
   .muted { color: #6b7280; }
   .link-btn { padding: 2px 8px; font-size: 11.5px; color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
-  .note-box { margin-top: 10px; padding: 9px 12px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; font-size: 12px; color: #374151; line-height: 1.55; }
 
-  /* Video Compare Grid + Interactive Video Curtain Slider */
+  /* Unified Video Bar + Dual Identical Players */
   .scrub-bar {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 8px 10px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 7px 10px; margin: 10px 0;
     background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;
   }
   .scrub-slider { flex: 1; min-width: 180px; accent-color: #111827; cursor: pointer; }
-  .scrub-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #374151; min-width: 145px; text-align: right; }
-  .vid-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; margin: 8px 0 10px; }
+  .scrub-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #374151; min-width: 96px; text-align: right; }
+  .vid-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   @media (max-width: 960px) { .vid-grid { grid-template-columns: 1fr; } }
   .vid-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; background: #fff; }
-  .vid-hdr { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #374151; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
-  .vid-card video { width: 100%; max-height: 620px; border-radius: 4px; display: block; background: #000; }
-  .vid-ab-stage {
-    position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 620px; margin: 0 auto;
-    background: #000; border-radius: 4px; overflow: hidden;
-    user-select: none; -webkit-user-select: none; touch-action: none; cursor: ew-resize;
-  }
-  .vid-ab-stage canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
-  .vid-play-overlay {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    pointer-events: none;
-  }
-  .vid-play-badge {
-    padding: 8px 16px; border-radius: 999px; background: rgba(17,24,39,0.78);
-    border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 13px; font-weight: 600;
-  }
-  .diag-box { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; margin-top: 8px; background: #fafafa; }
-  .diag-box img { width: 100%; height: auto; border-radius: 4px; display: block; }
+  .vid-hdr { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #374151; display: flex; justify-content: space-between; }
+  .vid-card video { width: 100%; height: 480px; object-fit: contain; border-radius: 4px; display: block; background: #000; }
 
-  /* A/B Curtain Slider (Light Theme · Anti-Image-Drag Fixed!) */
-  .ab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+  /* Clean Photo A/B Curtain Slider */
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .ab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 1080px) { .ab-grid { grid-template-columns: 1fr; } }
   .ab-panel { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; background: #fff; }
   .ab-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: #374151; }
-  .scroll-box { overflow: auto; border-radius: 4px; background: #111827; max-height: 76vh; text-align: center; }
   .ab-box {
-    position: relative; display: inline-block; line-height: 0;
+    position: relative; width: 100%; line-height: 0; border-radius: 4px; overflow: hidden; background: #111827;
     user-select: none; -webkit-user-select: none; touch-action: none; cursor: ew-resize;
   }
   .ab-box img {
+    width: 100%; height: auto; display: block;
     pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
-    display: block;
   }
-  .ab-box.fit { width: 100%; }
-  .ab-box.fit img { width: 100%; height: auto; }
-  .ab-box.zoom2 img { image-rendering: pixelated; }
   .ab-top { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 50% 0 0); pointer-events: none; }
   .ab-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: rgba(255,255,255,0.92); box-shadow: 0 0 6px rgba(0,0,0,0.85); pointer-events: none; transform: translateX(-1px); }
   .ab-handle {
-    position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; border-radius: 50%;
-    background: rgba(17,24,39,0.88); border: 2px solid #fff; color: #fff;
+    position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(17,24,39,0.86); border: 2px solid #fff; color: #fff;
     transform: translate(-50%,-50%); display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 700; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    font-size: 12px; font-weight: 700; pointer-events: none;
   }
   .ab-tag {
     position: absolute; top: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 600;
-    background: rgba(17,24,39,0.82); color: #fff; pointer-events: none; line-height: 1.2;
+    background: rgba(17,24,39,0.8); color: #fff; pointer-events: none; line-height: 1.2;
   }
   .ab-tag.left { left: 8px; }
   .ab-tag.right { right: 8px; }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
-  .pill-fast { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-  .pill-ll { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
 
-  /* Perfetto */
+  /* On-Demand Perfetto Drawer (Hidden Until Clicked!) */
+  .pf-section { display: none; margin-top: 12px; }
   .pf-box { border: 1px solid #d1d5db; border-radius: 4px; overflow: hidden; margin-top: 8px; }
-  .pf-status { padding: 6px 10px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; font-size: 12px; color: #374151; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-  iframe { display: block; width: 100%; height: 680px; border: 0; }
-  .mini-tbl { margin-bottom: 8px; }
+  .pf-status {
+    padding: 6px 10px; background: #f9fafb; border-bottom: 1px solid #e5e7eb;
+    font-size: 12px; color: #374151; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  iframe { display: block; width: 100%; height: 700px; border: 0; }
   .mini-tbl th, .mini-tbl td { padding: 5px 8px; font-size: 12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>MiniMax-H3 Video VAE · Window-Register + 16px 相干补偿 (vllm-omni main vs PR #10)</h1>
-  <div class="meta">
-    <span id="meta-line"></span>
-  </div>
+  <div class="meta" id="meta-line"></div>
 
-  <h2>
-    1. 50-Step 原版配方 124 帧 Hard-Case 动态视频对比（5 场景 · <code>num_steps=50, flow_shift=12.0</code>）
-    <span class="sub-note">点击任意场景行切换 · 左侧支持<b>实时视频卷帘滑块</b>与<b>同步帧进度条</b>（<code>preload="none"</code> + WebP 封面秒开）</span>
-  </h2>
-  <div style="overflow-x:auto;margin-bottom:8px;">
+  <h2>1. 124 帧 Hard-Case 视频对比</h2>
+  <div style="overflow-x:auto;">
     <table id="hc-table"></table>
   </div>
   <div class="scrub-bar">
-    <button id="btn-play" onclick="togglePlayAll()" style="font-weight:600;min-width:86px;">▶ 播放</button>
+    <button id="btn-play" onclick="togglePlayAll()" style="font-weight:600;min-width:78px;">▶ 播放</button>
     <input id="vid-scrubber" class="scrub-slider" type="range" min="0" max="123" step="1" value="0" />
-    <span id="vid-time" class="scrub-time">Frame 0 / 123 (0.00s)</span>
-    <span class="muted">|</span>
-    <button class="rate-btn" onclick="setVidRate(0.25, this)">0.25×</button>
-    <button class="rate-btn" onclick="setVidRate(0.5, this)">0.5×</button>
-    <button class="rate-btn active" onclick="setVidRate(1, this)">1×</button>
+    <span id="vid-time" class="scrub-time">0 / 123 f</span>
     <button onclick="stepVid(-1)">-1 帧</button>
     <button onclick="stepVid(1)">+1 帧</button>
-    <button id="btn-roi-mode" onclick="toggleRoiMode()">切回并排视图</button>
-    <button onclick="toggleDiag()">4 格静态诊断图</button>
   </div>
   <div class="vid-grid">
     <div class="vid-card">
-      <div class="vid-hdr">
-        <span id="vid-roi-title">2× 最坏 Jelly ROI 实时滑块对比（按住左右拖动卷帘）</span>
-        <span class="muted" id="vid-roi-meta"></span>
-      </div>
-      <!-- Interactive Live Video Curtain Slider (uses single vid-roi source -> 0 drift, 0 extra bandwidth!) -->
-      <div id="vid-ab-stage" class="vid-ab-stage">
-        <canvas id="vid-ab-canvas" width="640" height="640"></canvas>
-        <div class="ab-line" id="vid-line"></div>
-        <div class="ab-handle" id="vid-hdl">⇄</div>
-        <div class="ab-tag left">main (GT)</div>
-        <div class="ab-tag right">Ours (V2 + 16px)</div>
-        <div class="vid-play-overlay" id="vid-play-hint"><span class="vid-play-badge">▶ 点击上方「播放」或拖进度条加载视频 · 现在可直接拖滑块预览</span></div>
-      </div>
-      <video id="vid-roi" controls loop muted playsinline preload="none" style="display:none;"></video>
+      <div class="vid-hdr"><span>2× 最坏 ROI（左 main · 右 Ours）</span><span class="muted" id="vid-roi-meta"></span></div>
+      <video id="vid-roi" loop muted playsinline preload="none"></video>
     </div>
     <div class="vid-card">
-      <div class="vid-hdr"><span>完整画幅对比（左：main · 右：Ours）</span><span class="muted" id="vid-full-meta"></span></div>
-      <video id="vid-full" controls loop muted playsinline preload="none"></video>
+      <div class="vid-hdr"><span>完整画幅（左 main · 右 Ours）</span><span class="muted" id="vid-full-meta"></span></div>
+      <video id="vid-full" loop muted playsinline preload="none"></video>
     </div>
   </div>
-  <div class="diag-box" id="diag-wrap" style="display:none;">
-    <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px;">最坏 ROI 中帧 4 格诊断（main | Ours | 8× 绝对误差 | 12× 时域抖动）</div>
-    <img id="diag-img" alt="diagnostic" draggable="false" />
-  </div>
 
-  <h2>
-    2. 11 组精细纹理高清像素滑块对比（6 组微距纹理 FT1–FT6 + 5 组 Hard-Case）
-    <span class="sub-note">适应屏幕走极速 WebP (~100 KB)，切 <code>1:1</code> / <code>2×</code> 自动加载 100% 逐像素无损 WebP</span>
-  </h2>
+  <h2>2. 精细纹理像素滑块对比</h2>
   <div class="bar">
-    <span>场景：</span>
     <select id="ab-case" onchange="setAbCase(this.value)"></select>
-    <span>左 A：</span>
-    <select id="ab-a" onchange="setAbMode('a', this.value)">
-      <option value="main" selected>main (GT)</option>
-      <option value="v2raw">V2 原始无补偿</option>
-      <option value="v2comp">V2 + 16px 相干补偿</option>
-    </select>
-    <span>右 B：</span>
-    <select id="ab-b" onchange="setAbMode('b', this.value)">
-      <option value="v2comp" selected>V2 + 16px 相干补偿</option>
-      <option value="v2raw">V2 原始无补偿</option>
-      <option value="main">main (GT)</option>
-    </select>
-    <button id="z-fit" class="active" onclick="setAbZoom('fit')">适应屏幕</button>
-    <button id="z-1x" onclick="setAbZoom('native')">1:1 原图 (无损)</button>
-    <button id="z-2x" onclick="setAbZoom('zoom2')">2× 放大 (无损)</button>
-    <span id="ab-tier" class="pill pill-fast">⚡ WebP Fast</span>
+    <span id="ab-metric" class="muted" style="font-size:12px;"></span>
   </div>
-  <div class="note-box" id="ab-meta" style="margin-top:0;margin-bottom:8px;"></div>
   <div class="ab-grid">
     <div class="ab-panel">
-      <div class="ab-hdr"><span>RGB 原画对比（按住左右拖滑块）</span><span id="ab-pct1" class="muted">50%</span></div>
-      <div class="scroll-box" id="sb-rgb">
-        <div class="ab-box fit" id="box-rgb">
-          <img id="rgb-b" alt="B" draggable="false" />
-          <div class="ab-top" id="top-rgb"><img id="rgb-a" alt="A" draggable="false" /></div>
-          <div class="ab-line" id="line-rgb"></div>
-          <div class="ab-handle" id="hdl-rgb">⇄</div>
-          <div class="ab-tag left" id="tag-rgb-a"></div>
-          <div class="ab-tag right" id="tag-rgb-b"></div>
-        </div>
+      <div class="ab-hdr"><span>RGB 对比</span><span id="ab-pct1" class="muted">50%</span></div>
+      <div class="ab-box" id="box-rgb">
+        <img id="rgb-b" alt="Ours" draggable="false" />
+        <div class="ab-top" id="top-rgb"><img id="rgb-a" alt="main" draggable="false" /></div>
+        <div class="ab-line" id="line-rgb"></div>
+        <div class="ab-handle" id="hdl-rgb">⇄</div>
+        <div class="ab-tag left">main (GT)</div>
+        <div class="ab-tag right">Ours</div>
       </div>
     </div>
     <div class="ab-panel">
-      <div class="ab-hdr"><span>10× 绝对误差（vs main GT · 越黑越接近）</span><span id="ab-pct2" class="muted">50%</span></div>
-      <div class="scroll-box" id="sb-diff">
-        <div class="ab-box fit" id="box-diff">
-          <img id="diff-b" alt="Diff B" draggable="false" />
-          <div class="ab-top" id="top-diff"><img id="diff-a" alt="Diff A" draggable="false" /></div>
-          <div class="ab-line" id="line-diff"></div>
-          <div class="ab-handle" id="hdl-diff">⇄</div>
-          <div class="ab-tag left" id="tag-diff-a"></div>
-          <div class="ab-tag right" id="tag-diff-b"></div>
-        </div>
+      <div class="ab-hdr"><span>10× 绝对误差</span><span id="ab-pct2" class="muted">50%</span></div>
+      <div class="ab-box" id="box-diff">
+        <img id="diff-b" alt="Ours Diff" draggable="false" />
+        <div class="ab-top" id="top-diff"><img id="diff-a" alt="main Diff" draggable="false" /></div>
+        <div class="ab-line" id="line-diff"></div>
+        <div class="ab-handle" id="hdl-diff">⇄</div>
+        <div class="ab-tag left">main (0)</div>
+        <div class="ab-tag right">Ours 10× Diff</div>
       </div>
     </div>
   </div>
 
-  <h2>
-    3. Recipe 关键指标对比表（commit <code>4019e35</code> · 两边均开启 SM80 全融合，纯 Eager 无 compile）
-    <span class="sub-note">点击任意行可直接载入下方 Perfetto 双进程对齐 Timeline</span>
-  </h2>
-  <div class="bar">
-    <button id="btn-all" class="active" onclick="setFilter('all')">全部 Recipe (4)</button>
-    <button id="btn-5s" onclick="setFilter('5s')">仅看 5s (124f)</button>
-    <button id="btn-10s" onclick="setFilter('10s')">仅看 10s (243f)</button>
-    <button id="btn-768" onclick="setFilter('1344×768')">仅看 1344×768</button>
-    <button id="btn-576" onclick="setFilter('1024×576')">仅看 1024×576</button>
-  </div>
+  <h2>3. 性能基准与 Perfetto Trace</h2>
   <div style="overflow-x:auto;margin-bottom:10px;">
     <table id="bench-table"></table>
   </div>
   <div style="overflow-x:auto;">
     <table>
       <thead><tr>
-        <th>4-Step Turbo 端到端对比（预计算并卸载 Qwen3-VL · 1×A100）</th>
+        <th>4-Step Turbo 端到端（1×A100）</th>
         <th>DiT 4-Step</th>
         <th>VAE main</th>
         <th>VAE Ours</th>
@@ -251,7 +167,7 @@
         <th>E2E main</th>
         <th>E2E Ours</th>
         <th>E2E Speedup</th>
-        <th>VAE 占比 (main → Ours)</th>
+        <th>VAE 占比</th>
       </tr></thead>
       <tbody>
         <tr><td><b>1344×768 · 5s</b> (124f)</td><td>74.94 s</td><td>13.72 s</td><td><b>7.95 s</b></td><td class="pass">1.73×</td><td>88.66 s</td><td><b>82.89 s</b></td><td class="pass">1.07×</td><td>15.5% → <b>9.6%</b></td></tr>
@@ -260,34 +176,18 @@
     </table>
   </div>
 
-  <h2>
-    4. GPU Kernel Timeline 对比（内嵌 Perfetto UI · 浏览器本地 WASM 解析）
-    <span class="sub-note">PID 99 = 解码帧数进度 · PID 1 = vllm-omni main (Tiled stack=7) · PID 2 = PR Window-Register · W/S 缩放 · A/D 平移</span>
-  </h2>
-  <div class="bar">
-    <span>Recipe Case：</span>
-    <select id="case-select" onchange="selectCase(this.value)"></select>
-    <button onclick="setPfHeight(640)">640px</button>
-    <button onclick="setPfHeight(860)">860px</button>
-    <button onclick="reloadPerfetto()">重新载入</button>
-    <button onclick="openPopout()">新窗口打开</button>
-    <a id="dl-link" href="#" download style="text-decoration:none"><button type="button">下载 .json.gz</button></a>
-  </div>
-  <div style="overflow-x:auto;">
-    <table class="mini-tbl" id="trace-stats"></table>
-  </div>
-  <div class="pf-box">
-    <div class="pf-status">
-      <span id="pf-status">正在连接 Perfetto UI (ui.perfetto.dev)...</span>
-      <span class="muted">轨道：01 Temporal Chunks / Tile Batches · 02 ViT3D 36 层 · 03 GPU Kernels (GEMM / Shared-KV Attn / QK-RoPE / SiluAndMul / ScaledRes)</span>
+  <!-- Hidden by default: loads Perfetto ONLY after user clicks a Trace row -->
+  <div class="pf-section" id="pf-section">
+    <div style="overflow-x:auto;">
+      <table class="mini-tbl" id="trace-stats"></table>
     </div>
-    <iframe id="pf-frame" src="https://ui.perfetto.dev/#!/?mode=embedded" allow="clipboard-read; clipboard-write"></iframe>
-  </div>
-
-  <div class="note-box">
-    <b>SM80 全融合与画质总结（HEAD <code>4019e35</code>）：</b>
-    采用 <b>均匀 <code>w=1</code> 16×16 滑窗 Triton 核（<code>4.12 ms/L</code>，0 register spills）</b> + <b>Exact-RoPE 4-Anchor Smoothstep (<code>grid_stride=12</code>)</b> + <b>纯空间逐帧 <code>deblock_patch_edges_2d</code>（零时域耦合，<code>10.35 ms/chunk</code>）</b>，
-    在 4 组官方配方上实现 <b><code>1.59×–1.68×</code></b> 纯 Eager 加速（<code>1344×768 · 10s: 26.73s → 15.88s</code>，单条省 <b><code>10.84s</code></b>），在 5 组完整 124 帧 50-Step Hard-Case 视频上实现 <b><code>1.68×–1.70×</code></b> 加速与 <b><code>36.14–42.87 dB / SSIM 0.9815–0.9916</code></b> 近无损画质（人脸 <code>42.87 dB / 0.9916</code>、泳池 <code>40.36 dB / 0.9900</code>）。
+    <div class="pf-box">
+      <div class="pf-status">
+        <span id="pf-status">正在载入 Perfetto…</span>
+        <button onclick="closePerfetto()" style="padding:2px 8px;font-size:11.5px;">收起</button>
+      </div>
+      <iframe id="pf-frame" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
+    </div>
   </div>
 </div>
 
@@ -295,17 +195,13 @@
 const DATA = {"meta": {"model": "MiniMax-H3-Video-VAE (2.42B, 36L 3D ViT)", "gpu": "1× NVIDIA A100-SXM4-80GB (SM80)", "mode": "Pure Eager (SM80 Full Fusion ON for BOTH arms: FP16 4.53 GiB + qk_norm_rope + SiluAndMul + scaled_residual, no compile)", "pr_commit": "4019e35 (mglyn/vllm-omni#10)", "pr_url": "https://github.com/mglyn/vllm-omni/pull/10"}, "cases": [{"id": "1024x576_5s", "res": "1024×576", "duration": "5s", "frames": 124, "tiles": 15, "shape": "1×24×37×36×64", "main_ms": 7150.8, "pr_ms": 4485.4, "main_vram": 6.15, "pr_vram": 5.97}, {"id": "1024x576_10s", "res": "1024×576", "duration": "10s", "frames": 243, "tiles": 15, "shape": "1×24×72×36×64", "main_ms": 14282.1, "pr_ms": 8946.0, "main_vram": 6.5, "pr_vram": 6.33}, {"id": "1344x768_5s", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 13268.8, "pr_ms": 7932.2, "main_vram": 7.1, "pr_vram": 7.32}, {"id": "1344x768_10s", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 26725.5, "pr_ms": 15882.1, "main_vram": 7.42, "pr_vram": 7.65}], "traces": {"1024x576_5s": {"file": "assets/traces_a100/h3_vae_1024x576_5s.json.gz", "fname": "h3_vae_1024x576_5s.json.gz", "size_kb": 249.0, "main": {"win_ms": 7402.4, "busy_pct": 99.6, "idle_ms": 26.1, "kernels": 15396, "sweeps": 554, "gemm_ms": 5016.2, "attn_ms": 919.2, "norm_rope_ms": 896.9, "elem_ms": 414.6, "copy_cat_ms": 129.2}, "pr": {"win_ms": 4587.6, "busy_pct": 99.8, "idle_ms": 8.2, "kernels": 4561, "gemm_ms": 3247.4, "attn_ms": 909.6, "norm_rope_ms": 191.4, "elem_ms": 212.3, "copy_cat_ms": 18.7}}, "1024x576_10s": {"file": "assets/traces_a100/h3_vae_1024x576_10s.json.gz", "fname": "h3_vae_1024x576_10s.json.gz", "size_kb": 499.9, "main": {"win_ms": 15116.9, "busy_pct": 99.7, "idle_ms": 51.2, "kernels": 30789, "sweeps": 1184, "gemm_ms": 10251.9, "attn_ms": 1883.0, "norm_rope_ms": 1831.7, "elem_ms": 839.8, "copy_cat_ms": 259.3}, "pr": {"win_ms": 9367.6, "busy_pct": 99.8, "idle_ms": 16.3, "kernels": 9118, "gemm_ms": 6626.6, "attn_ms": 1872.2, "norm_rope_ms": 383.4, "elem_ms": 430.3, "copy_cat_ms": 38.7}}, "1344x768_5s": {"file": "assets/traces_a100/h3_vae_1344x768_5s.json.gz", "fname": "h3_vae_1344x768_5s.json.gz", "size_kb": 332.2, "main": {"win_ms": 14052.7, "busy_pct": 99.7, "idle_ms": 36.0, "kernels": 21598, "sweeps": 752, "gemm_ms": 9536.4, "attn_ms": 1741.2, "norm_rope_ms": 1710.1, "elem_ms": 784.1, "copy_cat_ms": 244.9}, "pr": {"win_ms": 8265.3, "busy_pct": 99.9, "idle_ms": 8.2, "kernels": 4561, "gemm_ms": 5787.3, "attn_ms": 1721.7, "norm_rope_ms": 344.6, "elem_ms": 374.5, "copy_cat_ms": 28.9}}, "1344x768_10s": {"file": "assets/traces_a100/h3_vae_1344x768_10s.json.gz", "fname": "h3_vae_1344x768_10s.json.gz", "size_kb": 663.4, "main": {"win_ms": 28096.3, "busy_pct": 99.7, "idle_ms": 71.3, "kernels": 43193, "sweeps": 1564, "gemm_ms": 19049.7, "attn_ms": 3489.4, "norm_rope_ms": 3424.2, "elem_ms": 1570.3, "copy_cat_ms": 491.3}, "pr": {"win_ms": 16291.9, "busy_pct": 99.9, "idle_ms": 15.4, "kernels": 9118, "gemm_ms": 11438.9, "attn_ms": 3354.5, "norm_rope_ms": 684.3, "elem_ms": 741.6, "copy_cat_ms": 57.1}}}, "videos": [{"id": "hc1_glass_sky_1344x768", "short": "HC1 · Flat Sky & Pan", "title": "HC1 · Flat Sky & Panning Glass Facade Grid", "stress": "Flat gradient sky + straight architectural mullions under smooth lateral pan (tests micro-seams & low-freq banding)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3001, "sec_main": 13.28, "sec_ours": 7.93, "speedup": 1.68, "psnr": 37.43, "ssim": 0.9868, "jelly": 1.987, "roi_psnr": 35.32, "roi_jelly": 2.843, "roi_xy": [832, 320], "full_mp4": "assets/videos/hc1_glass_sky_1344x768_full.mp4", "full_poster": "assets/posters/hc1_glass_sky_1344x768_full.webp", "roi_mp4": "assets/videos/hc1_glass_sky_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc1_glass_sky_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc1_glass_sky_1344x768_diag.webp"}, {"id": "hc2_tokyo_train_1344x768", "short": "HC2 · Fast Lateral M", "title": "HC2 · Fast Lateral Motion & Sharp Station Text", "stress": "Rapid horizontal scrolling text, thin metal railings, and tiled pillars across multiple anchor lines (tests jelly/smear)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3002, "sec_main": 13.28, "sec_ours": 7.92, "speedup": 1.68, "psnr": 36.14, "ssim": 0.9815, "jelly": 2.368, "roi_psnr": 32.73, "roi_jelly": 4.091, "roi_xy": [864, 320], "full_mp4": "assets/videos/hc2_tokyo_train_1344x768_full.mp4", "full_poster": "assets/posters/hc2_tokyo_train_1344x768_full.webp", "roi_mp4": "assets/videos/hc2_tokyo_train_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc2_tokyo_train_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc2_tokyo_train_1344x768_diag.webp"}, {"id": "hc3_portrait_face_768x1344", "short": "HC3 · Close-Up Human", "title": "HC3 · Close-Up Human Portrait, Eyes & Fine Hair", "stress": "Smooth skin gradients, eyelashes, iris reflections, and fine hair crossing central vertical seams (tests perceptual artifacts)", "resolution": "768×1344", "width": 768, "height": 1344, "seed": 3003, "sec_main": 13.28, "sec_ours": 7.88, "speedup": 1.69, "psnr": 42.87, "ssim": 0.9916, "jelly": 0.9, "roi_psnr": 37.65, "roi_jelly": 1.949, "roi_xy": [288, 192], "full_mp4": "assets/videos/hc3_portrait_face_768x1344_full.mp4", "full_poster": "assets/posters/hc3_portrait_face_768x1344_full.webp", "roi_mp4": "assets/videos/hc3_portrait_face_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc3_portrait_face_768x1344_worst_roi_2x.webp", "diag_img": "assets/diag/hc3_portrait_face_768x1344_diag.webp"}, {"id": "hc4_pool_caustics_1344x768", "short": "HC4 · Dense Mosaic G", "title": "HC4 · Dense Mosaic Grid & Shimmering Water Caustics", "stress": "High-frequency repetitive square mosaic tiles + dancing bright refractive caustics under forward dolly (tests aliasing & flicker)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3004, "sec_main": 13.33, "sec_ours": 7.86, "speedup": 1.69, "psnr": 40.36, "ssim": 0.99, "jelly": 1.592, "roi_psnr": 38.11, "roi_jelly": 2.117, "roi_xy": [672, 128], "full_mp4": "assets/videos/hc4_pool_caustics_1344x768_full.mp4", "full_poster": "assets/posters/hc4_pool_caustics_1344x768_full.webp", "roi_mp4": "assets/videos/hc4_pool_caustics_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc4_pool_caustics_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc4_pool_caustics_1344x768_diag.webp"}, {"id": "hc5_vintage_tram_768x1344", "short": "HC5 · Vintage Europe", "title": "HC5 · Vintage European Tram & Windshield", "stress": "High-contrast moving tram windshield & pantograph crossing x=256/512 anchor lines (original H200 repro)", "resolution": "768×1344", "width": 768, "height": 1344, "seed": 2026, "sec_main": 13.36, "sec_ours": 7.87, "speedup": 1.7, "psnr": 37.48, "ssim": 0.9875, "jelly": 1.258, "roi_psnr": 35.0, "roi_jelly": 2.212, "roi_xy": [256, 480], "full_mp4": "assets/videos/hc5_vintage_tram_768x1344_full.mp4", "full_poster": "assets/posters/hc5_vintage_tram_768x1344_full.webp", "roi_mp4": "assets/videos/hc5_vintage_tram_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc5_vintage_tram_768x1344_worst_roi_2x.webp", "diag_img": "assets/diag/hc5_vintage_tram_768x1344_diag.webp"}], "photos": [{"id": "ft1_wool_blanket_1344x768", "title": "FT1 · 编织羊毛毯微距（毛绒纤维 + 褶皱）", "width": 1344, "height": 768, "psnr_raw": 40.42, "ssim_raw": 0.9897, "psnr_comp": 40.31, "ssim_comp": 0.9895, "r16_raw": [1.171, 1.087], "r16_comp": [0.968, 0.931], "prefix": "assets/photos/ft1_wool_blanket_1344x768"}, {"id": "ft2_mechanical_watch_1344x768", "title": "FT2 · 瑞士机械手表机芯微距（齿轮/刻度/玻璃）", "width": 1344, "height": 768, "psnr_raw": 38.07, "ssim_raw": 0.9896, "psnr_comp": 38.1, "ssim_comp": 0.99, "r16_raw": [1.148, 1.201], "r16_comp": [1.015, 1.092], "prefix": "assets/photos/ft2_mechanical_watch_1344x768"}, {"id": "ft3_oil_painting_1344x768", "title": "FT3 · 厚涂油画笔触特写（画布织纹 + 颜料堆叠）", "width": 1344, "height": 768, "psnr_raw": 34.95, "ssim_raw": 0.9711, "psnr_comp": 34.92, "ssim_comp": 0.9705, "r16_raw": [1.139, 0.89], "r16_comp": [1.051, 0.842], "prefix": "assets/photos/ft3_oil_painting_1344x768"}, {"id": "ft4_cat_fur_whiskers_768x1344", "title": "FT4 · 长毛猫胡须与毛发特写（细密毛发 + 瞳孔）", "width": 768, "height": 1344, "psnr_raw": 38.45, "ssim_raw": 0.9863, "psnr_comp": 38.44, "ssim_comp": 0.9864, "r16_raw": [1.018, 1.069], "r16_comp": [0.901, 0.931], "prefix": "assets/photos/ft4_cat_fur_whiskers_768x1344"}, {"id": "ft5_silk_embroidery_768x1344", "title": "FT5 · 丝绸刺绣与蕾丝织物（金线微纹 + 丝绸）", "width": 768, "height": 1344, "psnr_raw": 33.98, "ssim_raw": 0.981, "psnr_comp": 33.96, "ssim_comp": 0.9808, "r16_raw": [0.986, 0.994], "r16_comp": [0.937, 0.943], "prefix": "assets/photos/ft5_silk_embroidery_768x1344"}, {"id": "ft6_newspaper_wood_1344x768", "title": "FT6 · 复古报纸细字印刷 + 胡桃木纹瓷杯", "width": 1344, "height": 768, "psnr_raw": 38.74, "ssim_raw": 0.9862, "psnr_comp": 38.82, "ssim_comp": 0.9873, "r16_raw": [1.405, 1.308], "r16_comp": [1.042, 1.008], "prefix": "assets/photos/ft6_newspaper_wood_1344x768"}, {"id": "hc3_portrait_face_768x1344", "title": "HC3 · 特写人脸/眼白/睫毛", "width": 768, "height": 1344, "psnr_raw": 42.55, "ssim_raw": 0.9897, "psnr_comp": 42.22, "ssim_comp": 0.9875, "r16_raw": [1.833, 2.537], "r16_comp": [1.107, 1.384], "prefix": "assets/photos/hc3_portrait_face_768x1344"}, {"id": "hc1_glass_sky_1344x768", "title": "HC1 · 平滑天空与玻璃幕墙网格", "width": 1344, "height": 768, "psnr_raw": 34.94, "ssim_raw": 0.9812, "psnr_comp": 34.88, "ssim_comp": 0.979, "r16_raw": [1.603, 1.688], "r16_comp": [1.352, 1.351], "prefix": "assets/photos/hc1_glass_sky_1344x768"}, {"id": "hc2_tokyo_train_1344x768", "title": "HC2 · 东京电车与锐利站牌文字", "width": 1344, "height": 768, "psnr_raw": 37.58, "ssim_raw": 0.9826, "psnr_comp": 37.45, "ssim_comp": 0.9803, "r16_raw": [1.865, 1.314], "r16_comp": [1.41, 1.092], "prefix": "assets/photos/hc2_tokyo_train_1344x768"}, {"id": "hc4_pool_caustics_1344x768", "title": "HC4 · 泳池马赛克与水波焦散", "width": 1344, "height": 768, "psnr_raw": 32.67, "ssim_raw": 0.9752, "psnr_comp": 32.59, "ssim_comp": 0.9719, "r16_raw": [2.029, 2.61], "r16_comp": [1.671, 2.181], "prefix": "assets/photos/hc4_pool_caustics_1344x768"}, {"id": "hc5_vintage_tram_768x1344", "title": "HC5 · 复古欧式电车挡风玻璃", "width": 768, "height": 1344, "psnr_raw": 38.63, "ssim_raw": 0.9803, "psnr_comp": 38.43, "ssim_comp": 0.9778, "r16_raw": [1.68, 1.742], "r16_comp": [1.256, 1.301], "prefix": "assets/photos/hc5_vintage_tram_768x1344"}]};
 const PF_ORIGIN = "https://ui.perfetto.dev";
 const BLACK_IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=";
-const AB_LABELS = { main: "main (GT)", v2comp: "V2 + 16px 相干补偿", v2raw: "V2 原始无补偿" };
 
-let curHc = 2; // HC3 portrait face
-let vidPct = 50;
-let roiSliderMode = true;
-let roiPosterImg = new Image();
+let curHc = 2;
+let curAb = 0;
+let abPct = 50;
 let vidRaf = null;
-let curAb = 0; // FT1 wool blanket
-let abA = "main", abB = "v2comp", abZoom = "fit", abPct = 50;
-let curFilter = "all", curCase = "1344x768_10s";
-let pfReady = false, lastLoadedKey = "", pingTimer = null;
+let curTraceId = null;
+let pfReady = false, pfMounted = false, lastLoadedKey = "", pingTimer = null;
 
 function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}` : ""; }
 function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
@@ -313,123 +209,58 @@ function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n))
 function renderMeta() {
   const m = DATA.meta;
   document.getElementById("meta-line").innerHTML =
-    `模型：<b>${m.model}</b> · 硬件：<b>${m.gpu}</b> · PR：<a href="${m.pr_url}" target="_blank">${m.pr_commit}</a>`;
+    `${m.model} · ${m.gpu} · <a href="${m.pr_url}" target="_blank">${m.pr_commit}</a>`;
 }
 
-/* Section 1: 124f Hard-Case Videos + Live A/B Curtain Canvas + Synced Frame Scrubber */
+/* Section 1: Unified Dual Synchronized Video Players */
 function renderHcTable() {
-  const tbl = document.getElementById("hc-table");
   let html = `<thead><tr>
-    <th>Hard Case (50-Step · 124f @ 24 FPS)</th>
+    <th>Hard Case (124f)</th>
     <th>分辨率</th>
-    <th>A100 耗时 (main → Ours)</th>
+    <th>A100 耗时</th>
     <th>加速比</th>
-    <th>Full 124f PSNR / SSIM</th>
-    <th>Global Jelly</th>
-    <th>Worst 320² ROI PSNR</th>
-    <th>操作</th>
+    <th>PSNR / SSIM</th>
+    <th>Jelly</th>
+    <th>Worst ROI</th>
   </tr></thead><tbody>`;
   DATA.videos.forEach((v, i) => {
-    const cls = i === curHc ? "selected-row" : "";
-    html += `<tr class="case-row ${cls}" onclick="selectHc(${i})">
-      <td><b>${v.title}</b> <span class="muted">· ${v.stress.slice(0, 48)}…</span></td>
+    html += `<tr class="case-row ${i === curHc ? "selected-row" : ""}" onclick="selectHc(${i})">
+      <td><b>${v.title}</b></td>
       <td>${v.resolution}</td>
       <td>${v.sec_main.toFixed(2)}s → <b>${v.sec_ours.toFixed(2)}s</b></td>
       <td class="pass">${v.speedup.toFixed(2)}×</td>
       <td><b class="pass">${v.psnr.toFixed(2)} dB</b> / ${v.ssim.toFixed(4)}</td>
       <td>${v.jelly.toFixed(3)}</td>
-      <td><b>${v.roi_psnr.toFixed(2)} dB</b> (J=${v.roi_jelly.toFixed(2)})</td>
-      <td><button class="link-btn" onclick="event.stopPropagation(); selectHc(${i})">切换视频</button></td>
+      <td><b>${v.roi_psnr.toFixed(2)} dB</b></td>
     </tr>`;
   });
-  tbl.innerHTML = html + "</tbody>";
-}
-
-function drawVidCurtain() {
-  const canvas = document.getElementById("vid-ab-canvas");
-  const ctx = canvas.getContext("2d");
-  const vr = document.getElementById("vid-roi");
-  const split = Math.round((vidPct / 100) * 640);
-  // roi_mp4 geometry: 1284x692 -> hdr=52, left main=(0,52,640,640), gap=4, right ours=(644,52,640,640)
-  if (vr.readyState >= 2 && vr.videoWidth >= 1284) {
-    document.getElementById("vid-play-hint").style.display = "none";
-    const sw = vr.videoWidth, sh = vr.videoHeight;
-    const hdr = Math.round(sh * (52 / 692));
-    const sideH = sh - hdr;
-    const sideW = Math.round(sw * (640 / 1284));
-    const rightX = sw - sideW;
-    const srcSplit = Math.round((vidPct / 100) * sideW);
-    if (split > 0) ctx.drawImage(vr, 0, hdr, srcSplit, sideH, 0, 0, split, 640);
-    if (split < 640) ctx.drawImage(vr, rightX + srcSplit, hdr, sideW - srcSplit, sideH, split, 0, 640 - split, 640);
-  } else if (roiPosterImg.complete && roiPosterImg.naturalWidth > 0) {
-    const sw = roiPosterImg.naturalWidth, sh = roiPosterImg.naturalHeight;
-    const hdr = Math.round(sh * (52 / 692));
-    const sideH = sh - hdr;
-    const sideW = Math.round(sw * (640 / 1284));
-    const rightX = sw - sideW;
-    const srcSplit = Math.round((vidPct / 100) * sideW);
-    if (split > 0) ctx.drawImage(roiPosterImg, 0, hdr, srcSplit, sideH, 0, 0, split, 640);
-    if (split < 640) ctx.drawImage(roiPosterImg, rightX + srcSplit, hdr, sideW - srcSplit, sideH, split, 0, 640 - split, 640);
-  }
-  document.getElementById("vid-line").style.left = `${vidPct}%`;
-  document.getElementById("vid-hdl").style.left = `${vidPct}%`;
-}
-
-function vidLoop() {
-  const vr = document.getElementById("vid-roi");
-  if (roiSliderMode) drawVidCurtain();
-  if (!vr.paused && !vr.ended) {
-    const f = Math.min(123, Math.round(vr.currentTime * 24));
-    document.getElementById("vid-scrubber").value = String(f);
-    document.getElementById("vid-time").textContent = `Frame ${f} / 123 (${vr.currentTime.toFixed(2)}s)`;
-    vidRaf = requestAnimationFrame(vidLoop);
-  } else {
-    vidRaf = null;
-  }
-}
-
-function applyVidSlider(p) {
-  vidPct = Math.max(0, Math.min(100, p));
-  drawVidCurtain();
-}
-
-function bindVidCurtainDrag() {
-  const stage = document.getElementById("vid-ab-stage");
-  let down = false;
-  const upd = e => {
-    const r = stage.getBoundingClientRect();
-    applyVidSlider(((e.clientX - r.left) / r.width) * 100);
-  };
-  stage.addEventListener("dragstart", e => e.preventDefault());
-  stage.addEventListener("pointerdown", e => { e.preventDefault(); down = true; stage.setPointerCapture(e.pointerId); upd(e); });
-  stage.addEventListener("pointermove", e => { if (down) { e.preventDefault(); upd(e); } });
-  stage.addEventListener("pointerup", () => { down = false; });
-  stage.addEventListener("pointercancel", () => { down = false; });
+  document.getElementById("hc-table").innerHTML = html + "</tbody>";
 }
 
 function renderHcPlayer() {
   const v = DATA.videos[curHc];
-  document.getElementById("vid-roi-meta").textContent = `ROI (${v.roi_xy[0]},${v.roi_xy[1]}) · ${v.roi_psnr.toFixed(2)} dB`;
-  document.getElementById("vid-full-meta").textContent = `${v.resolution} · ${v.sec_main}s → ${v.sec_ours}s (${v.speedup}×)`;
+  document.getElementById("vid-roi-meta").textContent = `${v.roi_psnr.toFixed(2)} dB`;
+  document.getElementById("vid-full-meta").textContent = `${v.resolution} · ${v.psnr.toFixed(2)} dB`;
   const vr = document.getElementById("vid-roi");
   const vf = document.getElementById("vid-full");
   vr.pause(); vf.pause();
   document.getElementById("btn-play").textContent = "▶ 播放";
-  document.getElementById("vid-play-hint").style.display = "flex";
   document.getElementById("vid-scrubber").value = "0";
-  document.getElementById("vid-time").textContent = "Frame 0 / 123 (0.00s)";
+  document.getElementById("vid-time").textContent = "0 / 123 f";
+  vr.poster = url(v.roi_poster); vr.src = url(v.roi_mp4); vr.load();
+  vf.poster = url(v.full_poster); vf.src = url(v.full_mp4); vf.load();
+}
 
-  vr.poster = url(v.roi_poster);
-  vr.src = url(v.roi_mp4);
-  vr.load();
-  vf.poster = url(v.full_poster);
-  vf.src = url(v.full_mp4);
-  vf.load();
-
-  roiPosterImg = new Image();
-  roiPosterImg.onload = () => drawVidCurtain();
-  roiPosterImg.src = url(v.roi_poster);
-  document.getElementById("diag-img").src = url(v.diag_img);
+function vidLoop() {
+  const vr = document.getElementById("vid-roi");
+  if (!vr.paused && !vr.ended) {
+    const f = Math.min(123, Math.round(vr.currentTime * 24));
+    document.getElementById("vid-scrubber").value = String(f);
+    document.getElementById("vid-time").textContent = `${f} / 123 f`;
+    vidRaf = requestAnimationFrame(vidLoop);
+  } else {
+    vidRaf = null;
+  }
 }
 
 window.selectHc = function(i) { curHc = i; renderHcTable(); renderHcPlayer(); };
@@ -450,70 +281,33 @@ window.togglePlayAll = function() {
   }
 };
 
-window.setVidRate = function(r, btn) {
-  document.getElementById("vid-roi").playbackRate = r;
-  document.getElementById("vid-full").playbackRate = r;
-  document.querySelectorAll(".rate-btn").forEach(b => b.classList.toggle("active", b === btn));
-};
-
 window.stepVid = function(df) {
   const vr = document.getElementById("vid-roi");
   const vf = document.getElementById("vid-full");
   vr.pause(); vf.pause();
   document.getElementById("btn-play").textContent = "▶ 播放";
-  const curF = Math.round(vr.currentTime * 24);
-  const nxtF = Math.max(0, Math.min(123, curF + df));
-  const t = nxtF / 24.0;
-  vr.currentTime = t;
-  vf.currentTime = t;
-  document.getElementById("vid-scrubber").value = String(nxtF);
-  document.getElementById("vid-time").textContent = `Frame ${nxtF} / 123 (${t.toFixed(2)}s)`;
-};
-
-window.toggleRoiMode = function() {
-  roiSliderMode = !roiSliderMode;
-  document.getElementById("vid-ab-stage").style.display = roiSliderMode ? "block" : "none";
-  document.getElementById("vid-roi").style.display = roiSliderMode ? "none" : "block";
-  document.getElementById("btn-roi-mode").textContent = roiSliderMode ? "切回并排视图" : "切回滑块对比";
-  document.getElementById("vid-roi-title").textContent = roiSliderMode
-    ? "2× 最坏 Jelly ROI 实时滑块对比（按住左右拖动卷帘）"
-    : "2× 最坏 Jelly ROI 并排对比（左：main · 右：Ours）";
-  if (roiSliderMode) drawVidCurtain();
-};
-
-window.toggleDiag = function() {
-  const el = document.getElementById("diag-wrap");
-  el.style.display = el.style.display === "none" ? "block" : "none";
+  const f = Math.max(0, Math.min(123, Math.round(vr.currentTime * 24) + df));
+  const t = f / 24.0;
+  vr.currentTime = t; vf.currentTime = t;
+  document.getElementById("vid-scrubber").value = String(f);
+  document.getElementById("vid-time").textContent = `${f} / 123 f`;
 };
 
 function initVideoEvents() {
   const vr = document.getElementById("vid-roi");
   const vf = document.getElementById("vid-full");
   const scrub = document.getElementById("vid-scrubber");
-  vr.addEventListener("loadeddata", () => drawVidCurtain());
-  vr.addEventListener("seeked", () => drawVidCurtain());
-  vr.addEventListener("play", () => {
-    document.getElementById("btn-play").textContent = "⏸ 暂停";
-    if (!vidRaf) vidRaf = requestAnimationFrame(vidLoop);
-  });
-  vr.addEventListener("pause", () => {
-    document.getElementById("btn-play").textContent = "▶ 播放";
-    drawVidCurtain();
-  });
+  [vr, vf].forEach(el => el.addEventListener("click", () => window.togglePlayAll()));
   scrub.addEventListener("input", e => {
-    const f = Number(e.target.value);
-    const t = f / 24.0;
+    const f = Number(e.target.value), t = f / 24.0;
     vr.pause(); vf.pause();
     document.getElementById("btn-play").textContent = "▶ 播放";
-    if (vr.readyState < 1) vr.load();
-    if (vf.readyState < 1) vf.load();
-    vr.currentTime = t;
-    vf.currentTime = t;
-    document.getElementById("vid-time").textContent = `Frame ${f} / 123 (${t.toFixed(2)}s)`;
+    vr.currentTime = t; vf.currentTime = t;
+    document.getElementById("vid-time").textContent = `${f} / 123 f`;
   });
 }
 
-/* Section 2: 11-Case A/B Curtain Slider (Anti-Image-Drag Fixed!) */
+/* Section 2: Clean Photo A/B Slider (Zero Drag Glitch, Minimal Controls) */
 function initAbSelect() {
   const sel = document.getElementById("ab-case");
   sel.innerHTML = DATA.photos.map((p, i) => `<option value="${i}">${p.title} (${p.width}×${p.height})</option>`).join("");
@@ -534,47 +328,15 @@ function applyAbSlider(p) {
 
 function renderAb() {
   const p = DATA.photos[curAb];
-  const isLL = abZoom !== "fit";
-  const suf = isLL ? "_lossless.webp" : "_fast.webp";
-  const badge = document.getElementById("ab-tier");
-  badge.className = `pill ${isLL ? "pill-ll" : "pill-fast"}`;
-  badge.textContent = isLL ? "💎 100% Bit-Exact Lossless WebP" : "⚡ WebP Fast (~100 KB)";
-
-  document.getElementById("rgb-a").src = url(`${p.prefix}_${abA}${suf}`);
-  document.getElementById("rgb-b").src = url(`${p.prefix}_${abB}${suf}`);
-  document.getElementById("diff-a").src = abA === "main" ? BLACK_IMG : url(`${p.prefix}_${abA}_diff${suf}`);
-  document.getElementById("diff-b").src = abB === "main" ? BLACK_IMG : url(`${p.prefix}_${abB}_diff${suf}`);
-  document.getElementById("tag-rgb-a").textContent = `A: ${AB_LABELS[abA]}`;
-  document.getElementById("tag-rgb-b").textContent = `B: ${AB_LABELS[abB]}`;
-  document.getElementById("tag-diff-a").textContent = `A: ${AB_LABELS[abA]}`;
-  document.getElementById("tag-diff-b").textContent = `B: ${AB_LABELS[abB]}`;
-  document.getElementById("ab-meta").innerHTML =
-    `<b>${p.title}</b> (${p.width}×${p.height}) &nbsp;|&nbsp; ` +
-    `V2 原始：<code>${p.psnr_raw.toFixed(2)} dB / SSIM ${p.ssim_raw.toFixed(4)}</code> (16px=${p.r16_raw[0].toFixed(2)}/${p.r16_raw[1].toFixed(2)}) &nbsp;|&nbsp; ` +
-    `<span class="pass">V2 + 16px 相干补偿：${p.psnr_comp.toFixed(2)} dB / SSIM ${p.ssim_comp.toFixed(4)}</span> (16px=${p.r16_comp[0].toFixed(2)}/${p.r16_comp[1].toFixed(2)})`;
-
-  ["box-rgb", "box-diff"].forEach(id => {
-    const box = document.getElementById(id);
-    box.classList.remove("fit", "native", "zoom2");
-    box.classList.add(abZoom);
-    const imgs = box.querySelectorAll("img");
-    if (abZoom === "fit") {
-      box.style.width = "";
-      imgs.forEach(im => { im.style.width = ""; im.style.height = ""; });
-    } else {
-      const sc = abZoom === "zoom2" ? 2 : 1;
-      box.style.width = `${p.width * sc}px`;
-      imgs.forEach(im => { im.style.width = `${p.width * sc}px`; im.style.height = `${p.height * sc}px`; });
-    }
-  });
-  document.getElementById("z-fit").classList.toggle("active", abZoom === "fit");
-  document.getElementById("z-1x").classList.toggle("active", abZoom === "native");
-  document.getElementById("z-2x").classList.toggle("active", abZoom === "zoom2");
+  document.getElementById("rgb-a").src = url(`${p.prefix}_main_lossless.webp`);
+  document.getElementById("rgb-b").src = url(`${p.prefix}_v2comp_lossless.webp`);
+  document.getElementById("diff-a").src = BLACK_IMG;
+  document.getElementById("diff-b").src = url(`${p.prefix}_v2comp_diff_fast.webp`);
+  document.getElementById("ab-metric").innerHTML =
+    `PSNR <b class="pass">${p.psnr_comp.toFixed(2)} dB</b> · SSIM <b>${p.ssim_comp.toFixed(4)}</b>`;
 }
 
 window.setAbCase = function(v) { curAb = Number(v); renderAb(); };
-window.setAbMode = function(side, v) { if (side === "a") abA = v; else abB = v; renderAb(); };
-window.setAbZoom = function(z) { abZoom = z; renderAb(); };
 
 function bindAbDrag(boxId) {
   const box = document.getElementById(boxId);
@@ -586,58 +348,28 @@ function bindAbDrag(boxId) {
   box.addEventListener("pointerup", () => { down = false; });
   box.addEventListener("pointercancel", () => { down = false; });
 }
-let syncingScroll = false;
-function initAbSync() {
-  const s1 = document.getElementById("sb-rgb"), s2 = document.getElementById("sb-diff");
-  const sync = (a, b) => {
-    if (syncingScroll) return;
-    syncingScroll = true; b.scrollLeft = a.scrollLeft; b.scrollTop = a.scrollTop;
-    requestAnimationFrame(() => { syncingScroll = false; });
-  };
-  s1.addEventListener("scroll", () => sync(s1, s2));
-  s2.addEventListener("scroll", () => sync(s2, s1));
-}
 
-/* Section 3 & 4: Recipe Table + Perfetto Embedded Timeline */
-function filteredCases() {
-  if (curFilter === "all") return DATA.cases;
-  if (curFilter === "5s" || curFilter === "10s") return DATA.cases.filter(c => c.duration === curFilter);
-  return DATA.cases.filter(c => c.res === curFilter);
-}
-
-function populateDropdown() {
-  const sel = document.getElementById("case-select");
-  sel.innerHTML = "";
-  DATA.cases.forEach(c => {
-    const opt = document.createElement("option");
-    opt.value = c.id;
-    opt.textContent = `${c.res} · ${c.duration} (${c.frames}f, ${c.tiles} tiles/chunk) — ${(c.main_ms/c.pr_ms).toFixed(2)}×`;
-    sel.appendChild(opt);
-  });
-  sel.value = curCase;
-}
-
+/* Section 3: Recipe Table + On-Demand Perfetto */
 function renderBenchTable() {
-  const rows = filteredCases();
   let html = `<thead><tr>
     <th>Recipe Case</th>
     <th>Latent Shape</th>
-    <th>Tiles/Chunk</th>
-    <th>vllm-omni main (Full Fusion)</th>
-    <th>PR #10 Window-Register (4019e35)</th>
+    <th>Tiles</th>
+    <th>main</th>
+    <th>Ours (4019e35)</th>
     <th>Speedup</th>
-    <th>Peak VRAM (main → PR)</th>
-    <th>GPU Kernels (main → PR)</th>
-    <th>Timeline</th>
+    <th>Peak VRAM</th>
+    <th>Kernels</th>
+    <th>Trace</th>
   </tr></thead><tbody>`;
-  rows.forEach(c => {
+  DATA.cases.forEach(c => {
     const spd = c.main_ms / c.pr_ms;
     const dv = c.pr_vram - c.main_vram;
     const dvStr = (dv >= 0 ? "+" : "") + fmt(dv, 2) + " GiB";
     const dvCls = dv <= 0.05 ? "pass" : "warn";
     const tr = DATA.traces[c.id];
-    const selCls = c.id === curCase ? "selected-row" : "";
-    html += `<tr class="case-row ${selCls}" onclick="selectCase('${c.id}')">
+    const selCls = c.id === curTraceId ? "selected-row" : "";
+    html += `<tr class="case-row ${selCls}" onclick="openTrace('${c.id}')">
       <td><b>${c.res} · ${c.duration}</b> <span class="muted">(${c.frames}f)</span></td>
       <td><code>${c.shape}</code></td>
       <td>${c.tiles}</td>
@@ -646,7 +378,7 @@ function renderBenchTable() {
       <td class="pass">${fmt(spd, 2)}×</td>
       <td>${fmt(c.main_vram, 2)} → <b>${fmt(c.pr_vram, 2)} GiB</b> <span class="${dvCls}">(${dvStr})</span></td>
       <td>${tr.main.kernels.toLocaleString()} → <b>${tr.pr.kernels.toLocaleString()}</b></td>
-      <td><button class="link-btn" onclick="event.stopPropagation(); selectCase('${c.id}')">载入</button></td>
+      <td><button class="link-btn" onclick="event.stopPropagation(); openTrace('${c.id}')">打开 Trace</button></td>
     </tr>`;
   });
   document.getElementById("bench-table").innerHTML = html + "</tbody>";
@@ -655,66 +387,59 @@ function renderBenchTable() {
 function renderTraceStats(info, c) {
   const m = info.main, p = info.pr, spd = m.win_ms / p.win_ms;
   document.getElementById("trace-stats").innerHTML = `<thead><tr>
-    <th>Profile 拆解 · ${c.res} · ${c.duration} (${c.frames}f · ${info.size_kb} KB)</th>
-    <th>Trace 总窗 (ms)</th>
-    <th>GPU Busy</th>
-    <th>Idle 空泡 (ms)</th>
-    <th>Kernel 总数</th>
+    <th>${c.res} · ${c.duration} (${info.size_kb} KB)</th>
+    <th>总窗 (ms)</th>
+    <th>Busy</th>
+    <th>Kernels</th>
     <th>GEMM (ms)</th>
-    <th>Attention (ms)</th>
-    <th>Norm / RoPE (ms)</th>
-    <th>Elem / SwiGLU (ms)</th>
-    <th>Copy / Cat (ms)</th>
+    <th>Attn (ms)</th>
+    <th>Norm/RoPE</th>
+    <th>Elem/SwiGLU</th>
+    <th>Copy/Cat</th>
   </tr></thead><tbody>
     <tr>
-      <td><b>1. vllm-omni main (Full Fusion)</b> <span class="muted">(Tiled stack=7, ${m.sweeps} sweeps)</span></td>
-      <td><b>${fmt(m.win_ms, 1)}</b></td><td>${fmt(m.busy_pct, 1)}%</td><td>${fmt(m.idle_ms, 1)}</td>
-      <td>${m.kernels.toLocaleString()}</td><td>${fmt(m.gemm_ms, 1)}</td><td>${fmt(m.attn_ms, 1)}</td>
-      <td>${fmt(m.norm_rope_ms, 1)}</td><td>${fmt(m.elem_ms, 1)}</td><td>${fmt(m.copy_cat_ms, 1)}</td>
+      <td><b>main</b></td><td>${fmt(m.win_ms, 1)}</td><td>${fmt(m.busy_pct, 1)}%</td><td>${m.kernels.toLocaleString()}</td>
+      <td>${fmt(m.gemm_ms, 1)}</td><td>${fmt(m.attn_ms, 1)}</td><td>${fmt(m.norm_rope_ms, 1)}</td><td>${fmt(m.elem_ms, 1)}</td><td>${fmt(m.copy_cat_ms, 1)}</td>
     </tr>
     <tr>
-      <td><b>2. PR Window-Register (Full Fusion · 0 spills)</b></td>
-      <td class="pass"><b>${fmt(p.win_ms, 1)}</b> (${fmt(spd, 2)}×)</td>
+      <td><b>Ours</b></td>
+      <td class="pass">${fmt(p.win_ms, 1)} (${fmt(spd, 2)}×)</td>
       <td class="pass">${fmt(p.busy_pct, 1)}%</td>
-      <td class="pass">${fmt(p.idle_ms, 1)}</td>
-      <td class="pass"><b>${p.kernels.toLocaleString()}</b> (${fmt(m.kernels/p.kernels, 2)}×↓)</td>
-      <td class="pass"><b>${fmt(p.gemm_ms, 1)}</b> (${fmt(m.gemm_ms/p.gemm_ms, 2)}×↓)</td>
-      <td class="pass"><b>${fmt(p.attn_ms, 1)}</b> (${fmt(m.attn_ms/p.attn_ms, 2)}×↓)</td>
-      <td class="pass"><b>${fmt(p.norm_rope_ms, 1)}</b> (${fmt(m.norm_rope_ms/p.norm_rope_ms, 2)}×↓)</td>
-      <td class="pass"><b>${fmt(p.elem_ms, 1)}</b> (${fmt(m.elem_ms/p.elem_ms, 2)}×↓)</td>
-      <td class="pass"><b>${fmt(p.copy_cat_ms, 1)}</b> (${fmt(m.copy_cat_ms/p.copy_cat_ms, 2)}×↓)</td>
+      <td class="pass">${p.kernels.toLocaleString()}</td>
+      <td class="pass">${fmt(p.gemm_ms, 1)}</td>
+      <td class="pass">${fmt(p.attn_ms, 1)}</td>
+      <td class="pass">${fmt(p.norm_rope_ms, 1)}</td>
+      <td class="pass">${fmt(p.elem_ms, 1)}</td>
+      <td class="pass">${fmt(p.copy_cat_ms, 1)}</td>
     </tr>
   </tbody>`;
 }
 
-async function pushTraceToPerfetto(force=false) {
-  const c = DATA.cases.find(x => x.id === curCase);
-  const info = DATA.traces[curCase];
+async function pushTraceToPerfetto() {
+  if (!curTraceId) return;
+  const c = DATA.cases.find(x => x.id === curTraceId);
+  const info = DATA.traces[curTraceId];
   renderTraceStats(info, c);
-  const fileUrl = url(info.file);
-  const dl = document.getElementById("dl-link");
-  dl.href = fileUrl; dl.download = info.fname;
-
   const st = document.getElementById("pf-status");
-  if (!pfReady) { st.textContent = `等待 Perfetto UI 就绪后载入 ${c.res} · ${c.duration} (${info.size_kb} KB)...`; return; }
-  if (!force && lastLoadedKey === curCase) return;
-  st.textContent = `正在拉取 ${info.fname} (${info.size_kb} KB)...`;
+  if (!pfReady) { st.textContent = `正在初始化 Perfetto UI (${c.res} · ${c.duration})…`; return; }
+  if (lastLoadedKey === curTraceId) return;
+  st.textContent = `正在载入 ${info.fname} (${info.size_kb} KB)…`;
   try {
-    const resp = await fetch(fileUrl, { mode: "cors" });
+    const resp = await fetch(url(info.file), { mode: "cors" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const buf = await resp.arrayBuffer();
     document.getElementById("pf-frame").contentWindow.postMessage({
       perfetto: {
         buffer: buf,
-        title: `MiniMax-H3 VAE ${c.res} ${c.duration} (SM80 Full Fusion: main vs PR)`,
+        title: `MiniMax-H3 VAE ${c.res} ${c.duration} (main vs PR #10)`,
         fileName: info.fname,
         keepApiOpen: true,
       }
     }, PF_ORIGIN, [buf]);
-    lastLoadedKey = curCase;
-    st.textContent = `已载入：${c.res} · ${c.duration} (${info.size_kb} KB · PID 1=main, PID 2=Window-Register)`;
+    lastLoadedKey = curTraceId;
+    st.textContent = `${c.res} · ${c.duration} (PID 1=main, PID 2=Ours · W/S 缩放 · A/D 平移)`;
   } catch (e) {
-    st.textContent = `拉取失败：${e.message}（可点击「下载 .json.gz」后拖入 ui.perfetto.dev）`;
+    st.textContent = `载入失败：${e.message}`;
   }
 }
 
@@ -726,67 +451,43 @@ function startHandshake() {
     try { frame.contentWindow.postMessage("PING", PF_ORIGIN); } catch (_) {}
   }, 200);
 }
+
 window.addEventListener("message", ev => {
   if (ev.origin === PF_ORIGIN && ev.data === "PONG" && !pfReady) {
     pfReady = true;
     if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
-    pushTraceToPerfetto(true);
+    pushTraceToPerfetto();
   }
 });
 
-window.setFilter = function(f) {
-  curFilter = f;
-  ["btn-all","btn-5s","btn-10s","btn-768","btn-576"].forEach(id => document.getElementById(id).classList.remove("active"));
-  const map = {"all":"btn-all","5s":"btn-5s","10s":"btn-10s","1344×768":"btn-768","1024×576":"btn-576"};
-  document.getElementById(map[f]).classList.add("active");
+window.openTrace = function(cid) {
+  curTraceId = cid;
   renderBenchTable();
-};
-window.selectCase = function(cid) {
-  curCase = cid;
-  document.getElementById("case-select").value = cid;
-  renderBenchTable();
-  pushTraceToPerfetto(false);
-};
-window.setPfHeight = function(h) { document.getElementById("pf-frame").style.height = h + "px"; };
-window.reloadPerfetto = function() {
-  lastLoadedKey = "";
-  if (!pfReady) {
+  const sec = document.getElementById("pf-section");
+  sec.style.display = "block";
+  if (!pfMounted) {
+    pfMounted = true;
     document.getElementById("pf-frame").src = "https://ui.perfetto.dev/#!/?mode=embedded";
     startHandshake();
-  } else { pushTraceToPerfetto(true); }
-};
-window.openPopout = async function() {
-  const c = DATA.cases.find(x => x.id === curCase);
-  const info = DATA.traces[curCase];
-  const win = window.open("https://ui.perfetto.dev", "_blank");
-  if (!win) return;
-  const buf = await (await fetch(url(info.file), { mode: "cors" })).arrayBuffer();
-  const t = setInterval(() => { try { win.postMessage("PING", PF_ORIGIN); } catch (_) {} }, 150);
-  function onM(ev) {
-    if (ev.origin === PF_ORIGIN && ev.data === "PONG") {
-      clearInterval(t); window.removeEventListener("message", onM);
-      win.postMessage({ perfetto: { buffer: buf, title: `MiniMax-H3 VAE ${c.res} ${c.duration}`, fileName: info.fname } }, PF_ORIGIN, [buf]);
-    }
   }
-  window.addEventListener("message", onM);
-  setTimeout(() => { clearInterval(t); window.removeEventListener("message", onM); }, 20000);
+  pushTraceToPerfetto();
+  sec.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+window.closePerfetto = function() {
+  document.getElementById("pf-section").style.display = "none";
 };
 
 renderMeta();
 renderHcTable();
-bindVidCurtainDrag();
 initVideoEvents();
 renderHcPlayer();
 initAbSelect();
 bindAbDrag("box-rgb");
 bindAbDrag("box-diff");
-initAbSync();
 renderAb();
 applyAbSlider(50);
-populateDropdown();
 renderBenchTable();
-startHandshake();
-pushTraceToPerfetto(false);
 </script>
 </body>
 </html>
