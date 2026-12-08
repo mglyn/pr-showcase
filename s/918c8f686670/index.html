@@ -326,13 +326,32 @@ function initVideoEvents() {
   const vr = document.getElementById("vid-roi");
   const vf = document.getElementById("vid-full");
   const scrub = document.getElementById("vid-scrubber");
-  [vr, vf].forEach(el => el.addEventListener("click", () => window.togglePlayAll()));
+  let pendingT = null;
+  function seekBoth(t) {
+    if (vr.seeking || vf.seeking) { pendingT = t; return; }
+    vr.currentTime = t;
+    vf.currentTime = t;
+  }
+  [vr, vf].forEach(el => {
+    el.addEventListener("click", () => window.togglePlayAll());
+    el.addEventListener("seeked", () => {
+      if (pendingT !== null && !vr.seeking && !vf.seeking) {
+        const t = pendingT; pendingT = null;
+        vr.currentTime = t; vf.currentTime = t;
+      }
+    });
+  });
   scrub.addEventListener("input", e => {
     const f = Number(e.target.value), t = f / 24.0;
     vr.pause(); vf.pause();
     document.getElementById("btn-play").textContent = "▶ 播放";
-    vr.currentTime = t; vf.currentTime = t;
     document.getElementById("vid-time").textContent = `${f} / 123 f`;
+    seekBoth(t);
+  });
+  scrub.addEventListener("change", e => {
+    const f = Number(e.target.value), t = f / 24.0;
+    pendingT = null;
+    vr.currentTime = t; vf.currentTime = t;
   });
 }
 
