@@ -44,29 +44,55 @@
   .muted { color: #6b7280; }
   .link-btn { padding: 2px 8px; font-size: 11.5px; color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
   .note-box { margin-top: 10px; padding: 9px 12px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; font-size: 12px; color: #374151; line-height: 1.55; }
-  .fig-box { margin: 8px 0 6px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; text-align: center; background: #fff; }
-  .fig-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 
-  /* Video Compare Grid */
+  /* Video Compare Grid + Interactive Video Curtain Slider */
+  .scrub-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 10px; margin-bottom: 10px;
+    background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;
+  }
+  .scrub-slider { flex: 1; min-width: 180px; accent-color: #111827; cursor: pointer; }
+  .scrub-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #374151; min-width: 145px; text-align: right; }
   .vid-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; margin: 8px 0 10px; }
   @media (max-width: 960px) { .vid-grid { grid-template-columns: 1fr; } }
   .vid-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; background: #fff; }
   .vid-hdr { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #374151; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
   .vid-card video { width: 100%; max-height: 620px; border-radius: 4px; display: block; background: #000; }
+  .vid-ab-stage {
+    position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 620px; margin: 0 auto;
+    background: #000; border-radius: 4px; overflow: hidden;
+    user-select: none; -webkit-user-select: none; touch-action: none; cursor: ew-resize;
+  }
+  .vid-ab-stage canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .vid-play-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .vid-play-badge {
+    padding: 8px 16px; border-radius: 999px; background: rgba(17,24,39,0.78);
+    border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 13px; font-weight: 600;
+  }
   .diag-box { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; margin-top: 8px; background: #fafafa; }
   .diag-box img { width: 100%; height: auto; border-radius: 4px; display: block; }
 
-  /* A/B Curtain Slider (Light Theme) */
+  /* A/B Curtain Slider (Light Theme · Anti-Image-Drag Fixed!) */
   .ab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
   @media (max-width: 1080px) { .ab-grid { grid-template-columns: 1fr; } }
   .ab-panel { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; background: #fff; }
   .ab-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: #374151; }
   .scroll-box { overflow: auto; border-radius: 4px; background: #111827; max-height: 76vh; text-align: center; }
-  .ab-box { position: relative; display: inline-block; line-height: 0; user-select: none; -webkit-user-select: none; touch-action: none; cursor: ew-resize; }
+  .ab-box {
+    position: relative; display: inline-block; line-height: 0;
+    user-select: none; -webkit-user-select: none; touch-action: none; cursor: ew-resize;
+  }
+  .ab-box img {
+    pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
+    display: block;
+  }
   .ab-box.fit { width: 100%; }
   .ab-box.fit img { width: 100%; height: auto; }
   .ab-box.zoom2 img { image-rendering: pixelated; }
-  .ab-top { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 50% 0 0); }
+  .ab-top { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 50% 0 0); pointer-events: none; }
   .ab-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: rgba(255,255,255,0.92); box-shadow: 0 0 6px rgba(0,0,0,0.85); pointer-events: none; transform: translateX(-1px); }
   .ab-handle {
     position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; border-radius: 50%;
@@ -97,39 +123,44 @@
   <h1>MiniMax-H3 Video VAE · Window-Register + 16px 相干补偿 (vllm-omni main vs PR #10)</h1>
   <div class="meta">
     <span id="meta-line"></span>
-
-  </div>
-
-  <h2>
-    0. 主方法 3D 架构对比（解耦 1.0× GEMM + 16×16 均匀滑窗 + Exact-RoPE 4-Anchor Register + 纯空间 16px 相干补偿）
-    <span class="sub-note"><a id="svg-link" href="#" target="_blank" style="color:#1d4ed8;text-decoration:none">打开原矢量 SVG ↗</a></span>
-  </h2>
-  <div class="fig-box">
-    <img id="svg-img" alt="MiniMax-H3 Video VAE Window-Register 3D Diagram" />
   </div>
 
   <h2>
     1. 50-Step 原版配方 124 帧 Hard-Case 动态视频对比（5 场景 · <code>num_steps=50, flow_shift=12.0</code>）
-    <span class="sub-note">点击任意场景行切换下方双路播放器 · <code>preload="none"</code> + WebP 封面秒开，点击播放才流式拉取</span>
+    <span class="sub-note">点击任意场景行切换 · 左侧支持<b>实时视频卷帘滑块</b>与<b>同步帧进度条</b>（<code>preload="none"</code> + WebP 封面秒开）</span>
   </h2>
   <div style="overflow-x:auto;margin-bottom:8px;">
     <table id="hc-table"></table>
   </div>
-  <div class="bar">
-    <span>当前场景：</span>
-    <span id="hc-active-label" style="font-weight:700;"></span>
-    <span class="muted">| 播放速度：</span>
+  <div class="scrub-bar">
+    <button id="btn-play" onclick="togglePlayAll()" style="font-weight:600;min-width:86px;">▶ 播放</button>
+    <input id="vid-scrubber" class="scrub-slider" type="range" min="0" max="123" step="1" value="0" />
+    <span id="vid-time" class="scrub-time">Frame 0 / 123 (0.00s)</span>
+    <span class="muted">|</span>
     <button class="rate-btn" onclick="setVidRate(0.25, this)">0.25×</button>
     <button class="rate-btn" onclick="setVidRate(0.5, this)">0.5×</button>
     <button class="rate-btn active" onclick="setVidRate(1, this)">1×</button>
     <button onclick="stepVid(-1)">-1 帧</button>
     <button onclick="stepVid(1)">+1 帧</button>
-    <button onclick="toggleDiag()">显示/隐藏 4 格静态诊断图</button>
+    <button id="btn-roi-mode" onclick="toggleRoiMode()">切回并排视图</button>
+    <button onclick="toggleDiag()">4 格静态诊断图</button>
   </div>
   <div class="vid-grid">
     <div class="vid-card">
-      <div class="vid-hdr"><span>2× 最坏 Jelly ROI 放大（左：main · 右：Ours）</span><span class="muted" id="vid-roi-meta"></span></div>
-      <video id="vid-roi" controls loop muted playsinline preload="none"></video>
+      <div class="vid-hdr">
+        <span id="vid-roi-title">2× 最坏 Jelly ROI 实时滑块对比（按住左右拖动卷帘）</span>
+        <span class="muted" id="vid-roi-meta"></span>
+      </div>
+      <!-- Interactive Live Video Curtain Slider (uses single vid-roi source -> 0 drift, 0 extra bandwidth!) -->
+      <div id="vid-ab-stage" class="vid-ab-stage">
+        <canvas id="vid-ab-canvas" width="640" height="640"></canvas>
+        <div class="ab-line" id="vid-line"></div>
+        <div class="ab-handle" id="vid-hdl">⇄</div>
+        <div class="ab-tag left">main (GT)</div>
+        <div class="ab-tag right">Ours (V2 + 16px)</div>
+        <div class="vid-play-overlay" id="vid-play-hint"><span class="vid-play-badge">▶ 点击上方「播放」或拖进度条加载视频 · 现在可直接拖滑块预览</span></div>
+      </div>
+      <video id="vid-roi" controls loop muted playsinline preload="none" style="display:none;"></video>
     </div>
     <div class="vid-card">
       <div class="vid-hdr"><span>完整画幅对比（左：main · 右：Ours）</span><span class="muted" id="vid-full-meta"></span></div>
@@ -138,7 +169,7 @@
   </div>
   <div class="diag-box" id="diag-wrap" style="display:none;">
     <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px;">最坏 ROI 中帧 4 格诊断（main | Ours | 8× 绝对误差 | 12× 时域抖动）</div>
-    <img id="diag-img" alt="diagnostic" />
+    <img id="diag-img" alt="diagnostic" draggable="false" />
   </div>
 
   <h2>
@@ -171,8 +202,8 @@
       <div class="ab-hdr"><span>RGB 原画对比（按住左右拖滑块）</span><span id="ab-pct1" class="muted">50%</span></div>
       <div class="scroll-box" id="sb-rgb">
         <div class="ab-box fit" id="box-rgb">
-          <img id="rgb-b" alt="B" />
-          <div class="ab-top" id="top-rgb"><img id="rgb-a" alt="A" /></div>
+          <img id="rgb-b" alt="B" draggable="false" />
+          <div class="ab-top" id="top-rgb"><img id="rgb-a" alt="A" draggable="false" /></div>
           <div class="ab-line" id="line-rgb"></div>
           <div class="ab-handle" id="hdl-rgb">⇄</div>
           <div class="ab-tag left" id="tag-rgb-a"></div>
@@ -184,8 +215,8 @@
       <div class="ab-hdr"><span>10× 绝对误差（vs main GT · 越黑越接近）</span><span id="ab-pct2" class="muted">50%</span></div>
       <div class="scroll-box" id="sb-diff">
         <div class="ab-box fit" id="box-diff">
-          <img id="diff-b" alt="Diff B" />
-          <div class="ab-top" id="top-diff"><img id="diff-a" alt="Diff A" /></div>
+          <img id="diff-b" alt="Diff B" draggable="false" />
+          <div class="ab-top" id="top-diff"><img id="diff-a" alt="Diff A" draggable="false" /></div>
           <div class="ab-line" id="line-diff"></div>
           <div class="ab-handle" id="hdl-diff">⇄</div>
           <div class="ab-tag left" id="tag-diff-a"></div>
@@ -266,7 +297,11 @@ const PF_ORIGIN = "https://ui.perfetto.dev";
 const BLACK_IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=";
 const AB_LABELS = { main: "main (GT)", v2comp: "V2 + 16px 相干补偿", v2raw: "V2 原始无补偿" };
 
-let curHc = 2; // Default HC3 portrait face (or 4 for tram) -> pick HC3!
+let curHc = 2; // HC3 portrait face
+let vidPct = 50;
+let roiSliderMode = true;
+let roiPosterImg = new Image();
+let vidRaf = null;
 let curAb = 0; // FT1 wool blanket
 let abA = "main", abB = "v2comp", abZoom = "fit", abPct = 50;
 let curFilter = "all", curCase = "1344x768_10s";
@@ -275,25 +310,13 @@ let pfReady = false, lastLoadedKey = "", pingTimer = null;
 function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}` : ""; }
 function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
 
-window.setCdn = function(m) {
-  cdnMode = m;
-  renderStaticAssets();
-  renderHcPlayer();
-  renderAb();
-  lastLoadedKey = "";
-  pushTraceToPerfetto(true);
-};
-
-function renderStaticAssets() {
+function renderMeta() {
   const m = DATA.meta;
   document.getElementById("meta-line").innerHTML =
     `模型：<b>${m.model}</b> · 硬件：<b>${m.gpu}</b> · PR：<a href="${m.pr_url}" target="_blank">${m.pr_commit}</a>`;
-  const svgUrl = url("assets/h3_vae_method_3d.svg");
-  document.getElementById("svg-img").src = svgUrl;
-  document.getElementById("svg-link").href = svgUrl;
 }
 
-/* Section 1: 124f Hard-Case Videos */
+/* Section 1: 124f Hard-Case Videos + Live A/B Curtain Canvas + Synced Frame Scrubber */
 function renderHcTable() {
   const tbl = document.getElementById("hc-table");
   let html = `<thead><tr>
@@ -322,42 +345,175 @@ function renderHcTable() {
   tbl.innerHTML = html + "</tbody>";
 }
 
+function drawVidCurtain() {
+  const canvas = document.getElementById("vid-ab-canvas");
+  const ctx = canvas.getContext("2d");
+  const vr = document.getElementById("vid-roi");
+  const split = Math.round((vidPct / 100) * 640);
+  // roi_mp4 geometry: 1284x692 -> hdr=52, left main=(0,52,640,640), gap=4, right ours=(644,52,640,640)
+  if (vr.readyState >= 2 && vr.videoWidth >= 1284) {
+    document.getElementById("vid-play-hint").style.display = "none";
+    const sw = vr.videoWidth, sh = vr.videoHeight;
+    const hdr = Math.round(sh * (52 / 692));
+    const sideH = sh - hdr;
+    const sideW = Math.round(sw * (640 / 1284));
+    const rightX = sw - sideW;
+    const srcSplit = Math.round((vidPct / 100) * sideW);
+    if (split > 0) ctx.drawImage(vr, 0, hdr, srcSplit, sideH, 0, 0, split, 640);
+    if (split < 640) ctx.drawImage(vr, rightX + srcSplit, hdr, sideW - srcSplit, sideH, split, 0, 640 - split, 640);
+  } else if (roiPosterImg.complete && roiPosterImg.naturalWidth > 0) {
+    const sw = roiPosterImg.naturalWidth, sh = roiPosterImg.naturalHeight;
+    const hdr = Math.round(sh * (52 / 692));
+    const sideH = sh - hdr;
+    const sideW = Math.round(sw * (640 / 1284));
+    const rightX = sw - sideW;
+    const srcSplit = Math.round((vidPct / 100) * sideW);
+    if (split > 0) ctx.drawImage(roiPosterImg, 0, hdr, srcSplit, sideH, 0, 0, split, 640);
+    if (split < 640) ctx.drawImage(roiPosterImg, rightX + srcSplit, hdr, sideW - srcSplit, sideH, split, 0, 640 - split, 640);
+  }
+  document.getElementById("vid-line").style.left = `${vidPct}%`;
+  document.getElementById("vid-hdl").style.left = `${vidPct}%`;
+}
+
+function vidLoop() {
+  const vr = document.getElementById("vid-roi");
+  if (roiSliderMode) drawVidCurtain();
+  if (!vr.paused && !vr.ended) {
+    const f = Math.min(123, Math.round(vr.currentTime * 24));
+    document.getElementById("vid-scrubber").value = String(f);
+    document.getElementById("vid-time").textContent = `Frame ${f} / 123 (${vr.currentTime.toFixed(2)}s)`;
+    vidRaf = requestAnimationFrame(vidLoop);
+  } else {
+    vidRaf = null;
+  }
+}
+
+function applyVidSlider(p) {
+  vidPct = Math.max(0, Math.min(100, p));
+  drawVidCurtain();
+}
+
+function bindVidCurtainDrag() {
+  const stage = document.getElementById("vid-ab-stage");
+  let down = false;
+  const upd = e => {
+    const r = stage.getBoundingClientRect();
+    applyVidSlider(((e.clientX - r.left) / r.width) * 100);
+  };
+  stage.addEventListener("dragstart", e => e.preventDefault());
+  stage.addEventListener("pointerdown", e => { e.preventDefault(); down = true; stage.setPointerCapture(e.pointerId); upd(e); });
+  stage.addEventListener("pointermove", e => { if (down) { e.preventDefault(); upd(e); } });
+  stage.addEventListener("pointerup", () => { down = false; });
+  stage.addEventListener("pointercancel", () => { down = false; });
+}
+
 function renderHcPlayer() {
   const v = DATA.videos[curHc];
-  document.getElementById("hc-active-label").textContent = `${v.title} (${v.resolution} · ${v.psnr.toFixed(2)} dB / SSIM ${v.ssim.toFixed(4)})`;
   document.getElementById("vid-roi-meta").textContent = `ROI (${v.roi_xy[0]},${v.roi_xy[1]}) · ${v.roi_psnr.toFixed(2)} dB`;
   document.getElementById("vid-full-meta").textContent = `${v.resolution} · ${v.sec_main}s → ${v.sec_ours}s (${v.speedup}×)`;
   const vr = document.getElementById("vid-roi");
   const vf = document.getElementById("vid-full");
   vr.pause(); vf.pause();
+  document.getElementById("btn-play").textContent = "▶ 播放";
+  document.getElementById("vid-play-hint").style.display = "flex";
+  document.getElementById("vid-scrubber").value = "0";
+  document.getElementById("vid-time").textContent = "Frame 0 / 123 (0.00s)";
+
   vr.poster = url(v.roi_poster);
   vr.src = url(v.roi_mp4);
   vr.load();
   vf.poster = url(v.full_poster);
   vf.src = url(v.full_mp4);
   vf.load();
+
+  roiPosterImg = new Image();
+  roiPosterImg.onload = () => drawVidCurtain();
+  roiPosterImg.src = url(v.roi_poster);
   document.getElementById("diag-img").src = url(v.diag_img);
 }
 
 window.selectHc = function(i) { curHc = i; renderHcTable(); renderHcPlayer(); };
+
+window.togglePlayAll = function() {
+  const vr = document.getElementById("vid-roi");
+  const vf = document.getElementById("vid-full");
+  const btn = document.getElementById("btn-play");
+  if (vr.paused) {
+    vf.currentTime = vr.currentTime;
+    vr.play().catch(() => {});
+    vf.play().catch(() => {});
+    btn.textContent = "⏸ 暂停";
+    if (!vidRaf) vidRaf = requestAnimationFrame(vidLoop);
+  } else {
+    vr.pause(); vf.pause();
+    btn.textContent = "▶ 播放";
+  }
+};
+
 window.setVidRate = function(r, btn) {
   document.getElementById("vid-roi").playbackRate = r;
   document.getElementById("vid-full").playbackRate = r;
   document.querySelectorAll(".rate-btn").forEach(b => b.classList.toggle("active", b === btn));
 };
+
 window.stepVid = function(df) {
-  ["vid-roi", "vid-full"].forEach(id => {
-    const el = document.getElementById(id);
-    el.pause();
-    el.currentTime = Math.max(0, el.currentTime + df / 24.0);
-  });
+  const vr = document.getElementById("vid-roi");
+  const vf = document.getElementById("vid-full");
+  vr.pause(); vf.pause();
+  document.getElementById("btn-play").textContent = "▶ 播放";
+  const curF = Math.round(vr.currentTime * 24);
+  const nxtF = Math.max(0, Math.min(123, curF + df));
+  const t = nxtF / 24.0;
+  vr.currentTime = t;
+  vf.currentTime = t;
+  document.getElementById("vid-scrubber").value = String(nxtF);
+  document.getElementById("vid-time").textContent = `Frame ${nxtF} / 123 (${t.toFixed(2)}s)`;
 };
+
+window.toggleRoiMode = function() {
+  roiSliderMode = !roiSliderMode;
+  document.getElementById("vid-ab-stage").style.display = roiSliderMode ? "block" : "none";
+  document.getElementById("vid-roi").style.display = roiSliderMode ? "none" : "block";
+  document.getElementById("btn-roi-mode").textContent = roiSliderMode ? "切回并排视图" : "切回滑块对比";
+  document.getElementById("vid-roi-title").textContent = roiSliderMode
+    ? "2× 最坏 Jelly ROI 实时滑块对比（按住左右拖动卷帘）"
+    : "2× 最坏 Jelly ROI 并排对比（左：main · 右：Ours）";
+  if (roiSliderMode) drawVidCurtain();
+};
+
 window.toggleDiag = function() {
   const el = document.getElementById("diag-wrap");
   el.style.display = el.style.display === "none" ? "block" : "none";
 };
 
-/* Section 2: 11-Case A/B Curtain Slider */
+function initVideoEvents() {
+  const vr = document.getElementById("vid-roi");
+  const vf = document.getElementById("vid-full");
+  const scrub = document.getElementById("vid-scrubber");
+  vr.addEventListener("loadeddata", () => drawVidCurtain());
+  vr.addEventListener("seeked", () => drawVidCurtain());
+  vr.addEventListener("play", () => {
+    document.getElementById("btn-play").textContent = "⏸ 暂停";
+    if (!vidRaf) vidRaf = requestAnimationFrame(vidLoop);
+  });
+  vr.addEventListener("pause", () => {
+    document.getElementById("btn-play").textContent = "▶ 播放";
+    drawVidCurtain();
+  });
+  scrub.addEventListener("input", e => {
+    const f = Number(e.target.value);
+    const t = f / 24.0;
+    vr.pause(); vf.pause();
+    document.getElementById("btn-play").textContent = "▶ 播放";
+    if (vr.readyState < 1) vr.load();
+    if (vf.readyState < 1) vf.load();
+    vr.currentTime = t;
+    vf.currentTime = t;
+    document.getElementById("vid-time").textContent = `Frame ${f} / 123 (${t.toFixed(2)}s)`;
+  });
+}
+
+/* Section 2: 11-Case A/B Curtain Slider (Anti-Image-Drag Fixed!) */
 function initAbSelect() {
   const sel = document.getElementById("ab-case");
   sel.innerHTML = DATA.photos.map((p, i) => `<option value="${i}">${p.title} (${p.width}×${p.height})</option>`).join("");
@@ -424,8 +580,9 @@ function bindAbDrag(boxId) {
   const box = document.getElementById(boxId);
   let down = false;
   const upd = e => { const r = box.getBoundingClientRect(); applyAbSlider(((e.clientX - r.left) / r.width) * 100); };
-  box.addEventListener("pointerdown", e => { down = true; box.setPointerCapture(e.pointerId); upd(e); });
-  box.addEventListener("pointermove", e => { if (down) upd(e); });
+  box.addEventListener("dragstart", e => e.preventDefault());
+  box.addEventListener("pointerdown", e => { e.preventDefault(); down = true; box.setPointerCapture(e.pointerId); upd(e); });
+  box.addEventListener("pointermove", e => { if (down) { e.preventDefault(); upd(e); } });
   box.addEventListener("pointerup", () => { down = false; });
   box.addEventListener("pointercancel", () => { down = false; });
 }
@@ -541,7 +698,7 @@ async function pushTraceToPerfetto(force=false) {
   const st = document.getElementById("pf-status");
   if (!pfReady) { st.textContent = `等待 Perfetto UI 就绪后载入 ${c.res} · ${c.duration} (${info.size_kb} KB)...`; return; }
   if (!force && lastLoadedKey === curCase) return;
-  st.textContent = `正在从 CDN 拉取 ${info.fname} (${info.size_kb} KB)...`;
+  st.textContent = `正在拉取 ${info.fname} (${info.size_kb} KB)...`;
   try {
     const resp = await fetch(fileUrl, { mode: "cors" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -615,8 +772,10 @@ window.openPopout = async function() {
   setTimeout(() => { clearInterval(t); window.removeEventListener("message", onM); }, 20000);
 };
 
-renderStaticAssets();
+renderMeta();
 renderHcTable();
+bindVidCurtainDrag();
+initVideoEvents();
 renderHcPlayer();
 initAbSelect();
 bindAbDrag("box-rgb");

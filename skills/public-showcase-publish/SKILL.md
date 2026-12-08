@@ -21,9 +21,10 @@ Use this skill whenever the user asks to create, update, or share a visual compa
    - Use **100% relative `./assets/...` paths** (works identically on GitHub Pages and Cloudflare Pages Private Repo with zero code changes).
    - Include `<meta name="robots" content="noindex, nofollow" />`.
    - **Zero overview / zero backlinks**: Never link to root `/`, GitHub repo, or other showcases. Never modify root `index.html` / `404.html` / `robots.txt` to list showcases.
-2. **Canonical Visual Style**:
-   - Match the crisp light engineering profile style (white `#ffffff` background, `#111827` text, `#e5e7eb` borders, `#f9fafb` table headers, `#047857` `.pass` highlights, `max-width: 1520px`, `font-size: 13px`, `tabular-nums`).
-   - Reference an existing page under `s/*/index.html` in the `public-showcase` repo for the exact CSS, video slow-mo/frame-step controls, synchronized A/B curtain slider, and embedded Perfetto iframe handshake.
+2. **Canonical Visual Style & Interaction Polish**:
+   - Match the crisp light engineering profile style (white `#ffffff` background, `#111827` text, `#e5e7eb` borders, `#f9fafb` table headers, `#047857` `.pass` highlights, `max-width: 1520px`, `font-size: 13px`, `tabular-nums`). Keep pages focused on evidence (videos, pixel A/B, benchmarks, Perfetto); omit decorative architecture diagrams unless explicitly requested.
+   - **A/B Curtain Sliders (Images & Videos)**: Always set `draggable="false"`, `pointer-events: none; user-select: none; -webkit-user-drag: none;` on slider `<img>` elements AND `e.preventDefault()` on `pointerdown` / `pointermove` / `dragstart` so dragging never grabs the underlying image. For side-by-side comparison videos, render a live `<canvas>` curtain slider over the single `<video>` source (zero dual-video drift, zero extra bandwidth) paired with a synchronized frame scrubber `<input type="range">` + slow-mo (`0.25×/0.5×/1×`) + `±1f` step buttons.
+   - Reference an existing page under `s/*/index.html` in the `public-showcase` repo for the exact CSS, video curtain/scrubber, synchronized A/B photo slider, and embedded Perfetto iframe handshake.
 3. **Media Optimization (Mandatory Before Commit)**:
    - Run `scripts/optimize_media.py --out-dir s/<token>/assets [--videos-dir ...] [--photos-dir ...] [--diag-dir ...]`:
      - Videos: `libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart -an` + WebP `poster` (`~50 KB`) + `<video preload="none">`.
