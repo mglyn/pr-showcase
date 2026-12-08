@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PR Visual &amp; Profile Showcase · mglyn</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/">
+        <span class="brand-dot"></span>
+        <span>PR Showcase</span>
+        <span class="brand-sub">Visual · A/B · Perfetto</span>
+      </a>
+      <div class="topbar-actions">
+        <label class="cdn-pill" title="切换静态媒体加速源">
+          <span class="cdn-lbl">CDN</span>
+          <select id="cdnSelect">
+            <option value="jsdelivr">jsDelivr 全球多节点 (推荐)</option>
+            <option value="direct">GitHub Pages 直连</option>
+          </select>
+        </label>
+        <a class="gh-link" href="https://github.com/mglyn/pr-showcase" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="container">
+    <div class="loading">Loading showcase data...</div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Pure-Static Zero-Server Architecture · GitHub Pages + Multi-CDN · Browser-Side Perfetto WASM</span>
+      <span>Built for high-concurrency PR visual &amp; profiling reviews</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,659 @@
+{
+  "site": {
+    "title": "PR Visual & Profile Showcase",
+    "subtitle": "Zero-Server Static Engineering Hub · Interactive Video / Pixel A/B / Perfetto Trace",
+    "owner": "mglyn",
+    "repo": "mglyn/pr-showcase",
+    "cdn_base": "https://cdn.jsdelivr.net/gh/mglyn/pr-showcase@main"
+  },
+  "prs": [
+    {
+      "id": "vllm-omni-pr10",
+      "repo": "mglyn/vllm-omni",
+      "pr_number": 10,
+      "pr_url": "https://github.com/mglyn/vllm-omni/pull/10",
+      "commit": "4019e35",
+      "title": "MiniMax-H3 Video VAE: Window-Register Decoder + Pure-Spatial 16px Deblocking",
+      "short_desc": "Opt-in overlap-free 3D sliding-window + Exact-RoPE 4-anchor smoothstep registers + per-frame 16px patch-edge coherent deblocking for MiniMax-H3 2.42B ViT3DDecoder.",
+      "date": "2026-12-08",
+      "tags": [
+        "vllm-omni",
+        "Video VAE",
+        "Triton",
+        "A100 SM80",
+        "H200 SM90",
+        "Perfetto"
+      ],
+      "highlights": [
+        {
+          "label": "A100 124f Decode Speedup",
+          "value": "1.68× – 1.70×",
+          "sub": "13.3s → 7.9s (10s: 26.7s → 15.9s)"
+        },
+        {
+          "label": "H200 SM90 Decode Speedup",
+          "value": "1.87× – 1.89×",
+          "sub": "8×H200 10s: 1.45s → 0.81s (1.80×)"
+        },
+        {
+          "label": "50-Step 124f Quality",
+          "value": "36.1 – 42.9 dB",
+          "sub": "SSIM 0.9815 – 0.9916 vs main"
+        },
+        {
+          "label": "Peak VRAM Delta",
+          "value": "-0.17 to +0.23 GiB",
+          "sub": "Pure eager · no torch.compile"
+        }
+      ],
+      "method_svg": "assets/vllm-omni-pr10/h3_vae_method_3d.svg",
+      "recipe_table": [
+        {
+          "case": "1024×576 · 5s (124f, 15 tiles)",
+          "main_ms": "7150.8 ms",
+          "pr_ms": "4485.4 ms",
+          "speedup": "1.59×",
+          "vram": "6.15 → 5.97 GiB (-0.17)"
+        },
+        {
+          "case": "1024×576 · 10s (243f, 15 tiles)",
+          "main_ms": "14282.1 ms",
+          "pr_ms": "8946.0 ms",
+          "speedup": "1.60×",
+          "vram": "6.50 → 6.33 GiB (-0.17)"
+        },
+        {
+          "case": "1344×768 · 5s (124f, 28 tiles)",
+          "main_ms": "13268.8 ms",
+          "pr_ms": "7932.2 ms",
+          "speedup": "1.67×",
+          "vram": "7.10 → 7.32 GiB (+0.23)"
+        },
+        {
+          "case": "1344×768 · 10s (243f, 28 tiles)",
+          "main_ms": "26725.5 ms",
+          "pr_ms": "15882.1 ms",
+          "speedup": "1.68×",
+          "vram": "7.42 → 7.65 GiB (+0.22)"
+        }
+      ],
+      "e2e_table": [
+        {
+          "case": "1× A100 · 1344×768 · 5s (4-step Turbo)",
+          "dit": "74.94 s",
+          "vae": "13.72 → 7.95 s (1.73×)",
+          "e2e": "88.66 → 82.89 s (1.07×)",
+          "share": "15.5% → 9.6%"
+        },
+        {
+          "case": "1× A100 · 1344×768 · 10s (4-step Turbo)",
+          "dit": "226.56 s",
+          "vae": "27.48 → 15.93 s (1.72×)",
+          "e2e": "254.04 → 242.49 s (1.05×)",
+          "share": "10.8% → 6.6%"
+        },
+        {
+          "case": "1× H200 · 1344×768 · 5s (49-fwd T2VA)",
+          "dit": "268.8 s",
+          "vae": "4.534 → 2.427 s (1.87×)",
+          "e2e": "273.34 → 272.93 s",
+          "share": "1.66% → 0.89%"
+        },
+        {
+          "case": "8× H200 · 1344×768 · 10s (USP=8, VAE-PP=8)",
+          "dit": "110.3 s",
+          "vae": "1.454 → 0.809 s (1.80×)",
+          "e2e": "111.82 → 110.99 s",
+          "share": "1.30% → 0.73%"
+        }
+      ],
+      "videos": [
+        {
+          "id": "hc1_glass_sky_1344x768",
+          "title": "HC1 · Flat Sky & Panning Glass Facade Grid",
+          "stress": "Flat gradient sky + straight architectural mullions under smooth lateral pan (tests micro-seams & low-freq banding)",
+          "resolution": "1344×768",
+          "width": 1344,
+          "height": 768,
+          "seed": 3001,
+          "sec_main": 13.28,
+          "sec_ours": 7.93,
+          "speedup": 1.68,
+          "psnr": 37.43,
+          "ssim": 0.9868,
+          "global_jelly": 1.987,
+          "worst_roi_psnr": 35.32,
+          "worst_roi_jelly": 2.843,
+          "worst_roi_xy": [
+            832,
+            320
+          ],
+          "full_mp4": "assets/vllm-omni-pr10/videos/hc1_glass_sky_1344x768_full.mp4",
+          "full_poster": "assets/vllm-omni-pr10/posters/hc1_glass_sky_1344x768_full.webp",
+          "roi_mp4": "assets/vllm-omni-pr10/videos/hc1_glass_sky_1344x768_worst_roi_2x.mp4",
+          "roi_poster": "assets/vllm-omni-pr10/posters/hc1_glass_sky_1344x768_worst_roi_2x.webp",
+          "diag_img": "assets/vllm-omni-pr10/diag/hc1_glass_sky_1344x768_diag.webp"
+        },
+        {
+          "id": "hc2_tokyo_train_1344x768",
+          "title": "HC2 · Fast Lateral Motion & Sharp Station Text",
+          "stress": "Rapid horizontal scrolling text, thin metal railings, and tiled pillars across multiple anchor lines (tests jelly/smear)",
+          "resolution": "1344×768",
+          "width": 1344,
+          "height": 768,
+          "seed": 3002,
+          "sec_main": 13.28,
+          "sec_ours": 7.92,
+          "speedup": 1.68,
+          "psnr": 36.14,
+          "ssim": 0.9815,
+          "global_jelly": 2.368,
+          "worst_roi_psnr": 32.73,
+          "worst_roi_jelly": 4.091,
+          "worst_roi_xy": [
+            864,
+            320
+          ],
+          "full_mp4": "assets/vllm-omni-pr10/videos/hc2_tokyo_train_1344x768_full.mp4",
+          "full_poster": "assets/vllm-omni-pr10/posters/hc2_tokyo_train_1344x768_full.webp",
+          "roi_mp4": "assets/vllm-omni-pr10/videos/hc2_tokyo_train_1344x768_worst_roi_2x.mp4",
+          "roi_poster": "assets/vllm-omni-pr10/posters/hc2_tokyo_train_1344x768_worst_roi_2x.webp",
+          "diag_img": "assets/vllm-omni-pr10/diag/hc2_tokyo_train_1344x768_diag.webp"
+        },
+        {
+          "id": "hc3_portrait_face_768x1344",
+          "title": "HC3 · Close-Up Human Portrait, Eyes & Fine Hair",
+          "stress": "Smooth skin gradients, eyelashes, iris reflections, and fine hair crossing central vertical seams (tests perceptual artifacts)",
+          "resolution": "768×1344",
+          "width": 768,
+          "height": 1344,
+          "seed": 3003,
+          "sec_main": 13.28,
+          "sec_ours": 7.88,
+          "speedup": 1.69,
+          "psnr": 42.87,
+          "ssim": 0.9916,
+          "global_jelly": 0.9,
+          "worst_roi_psnr": 37.65,
+          "worst_roi_jelly": 1.949,
+          "worst_roi_xy": [
+            288,
+            192
+          ],
+          "full_mp4": "assets/vllm-omni-pr10/videos/hc3_portrait_face_768x1344_full.mp4",
+          "full_poster": "assets/vllm-omni-pr10/posters/hc3_portrait_face_768x1344_full.webp",
+          "roi_mp4": "assets/vllm-omni-pr10/videos/hc3_portrait_face_768x1344_worst_roi_2x.mp4",
+          "roi_poster": "assets/vllm-omni-pr10/posters/hc3_portrait_face_768x1344_worst_roi_2x.webp",
+          "diag_img": "assets/vllm-omni-pr10/diag/hc3_portrait_face_768x1344_diag.webp"
+        },
+        {
+          "id": "hc4_pool_caustics_1344x768",
+          "title": "HC4 · Dense Mosaic Grid & Shimmering Water Caustics",
+          "stress": "High-frequency repetitive square mosaic tiles + dancing bright refractive caustics under forward dolly (tests aliasing & flicker)",
+          "resolution": "1344×768",
+          "width": 1344,
+          "height": 768,
+          "seed": 3004,
+          "sec_main": 13.33,
+          "sec_ours": 7.86,
+          "speedup": 1.69,
+          "psnr": 40.36,
+          "ssim": 0.99,
+          "global_jelly": 1.592,
+          "worst_roi_psnr": 38.11,
+          "worst_roi_jelly": 2.117,
+          "worst_roi_xy": [
+            672,
+            128
+          ],
+          "full_mp4": "assets/vllm-omni-pr10/videos/hc4_pool_caustics_1344x768_full.mp4",
+          "full_poster": "assets/vllm-omni-pr10/posters/hc4_pool_caustics_1344x768_full.webp",
+          "roi_mp4": "assets/vllm-omni-pr10/videos/hc4_pool_caustics_1344x768_worst_roi_2x.mp4",
+          "roi_poster": "assets/vllm-omni-pr10/posters/hc4_pool_caustics_1344x768_worst_roi_2x.webp",
+          "diag_img": "assets/vllm-omni-pr10/diag/hc4_pool_caustics_1344x768_diag.webp"
+        },
+        {
+          "id": "hc5_vintage_tram_768x1344",
+          "title": "HC5 · Vintage European Tram & Windshield",
+          "stress": "High-contrast moving tram windshield & pantograph crossing x=256/512 anchor lines (original H200 repro)",
+          "resolution": "768×1344",
+          "width": 768,
+          "height": 1344,
+          "seed": 2026,
+          "sec_main": 13.36,
+          "sec_ours": 7.87,
+          "speedup": 1.7,
+          "psnr": 37.48,
+          "ssim": 0.9875,
+          "global_jelly": 1.258,
+          "worst_roi_psnr": 35.0,
+          "worst_roi_jelly": 2.212,
+          "worst_roi_xy": [
+            256,
+            480
+          ],
+          "full_mp4": "assets/vllm-omni-pr10/videos/hc5_vintage_tram_768x1344_full.mp4",
+          "full_poster": "assets/vllm-omni-pr10/posters/hc5_vintage_tram_768x1344_full.webp",
+          "roi_mp4": "assets/vllm-omni-pr10/videos/hc5_vintage_tram_768x1344_worst_roi_2x.mp4",
+          "roi_poster": "assets/vllm-omni-pr10/posters/hc5_vintage_tram_768x1344_worst_roi_2x.webp",
+          "diag_img": "assets/vllm-omni-pr10/diag/hc5_vintage_tram_768x1344_diag.webp"
+        }
+      ],
+      "photos": [
+        {
+          "id": "ft1_wool_blanket_1344x768",
+          "title": "FT1 · 编织羊毛毯微距（毛绒纤维 + 褶皱）",
+          "stress": "Fuzzy cashmere micro-fibers, herringbone knitted yarn loops, and smooth window-light folds",
+          "width": 1344,
+          "height": 768,
+          "is_new": true,
+          "psnr_raw": 40.42,
+          "ssim_raw": 0.9897,
+          "mae_raw": 1.37,
+          "psnr_comp": 40.31,
+          "ssim_comp": 0.9895,
+          "mae_comp": 1.41,
+          "r16_gt": [
+            1.08,
+            1.044
+          ],
+          "r16_raw": [
+            1.171,
+            1.087
+          ],
+          "r16_comp": [
+            0.968,
+            0.931
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/ft1_wool_blanket_1344x768"
+        },
+        {
+          "id": "ft2_mechanical_watch_1344x768",
+          "title": "FT2 · 瑞士机械手表机芯微距（齿轮/刻度/玻璃）",
+          "stress": "Razor-sharp brushed steel gears, tiny engraved Roman numerals, hairspring coils, and curved glass specular",
+          "width": 1344,
+          "height": 768,
+          "is_new": true,
+          "psnr_raw": 38.07,
+          "ssim_raw": 0.9896,
+          "mae_raw": 1.65,
+          "psnr_comp": 38.1,
+          "ssim_comp": 0.99,
+          "mae_comp": 1.64,
+          "r16_gt": [
+            1.059,
+            1.155
+          ],
+          "r16_raw": [
+            1.148,
+            1.201
+          ],
+          "r16_comp": [
+            1.015,
+            1.092
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/ft2_mechanical_watch_1344x768"
+        },
+        {
+          "id": "ft3_oil_painting_1344x768",
+          "title": "FT3 · 厚涂油画笔触特写（画布织纹 + 颜料堆叠）",
+          "stress": "Impasto palette-knife paint ridges, coarse linen canvas weave, cracked varnish, and smooth sky gradient",
+          "width": 1344,
+          "height": 768,
+          "is_new": true,
+          "psnr_raw": 34.95,
+          "ssim_raw": 0.9711,
+          "mae_raw": 2.87,
+          "psnr_comp": 34.92,
+          "ssim_comp": 0.9705,
+          "mae_comp": 2.91,
+          "r16_gt": [
+            1.105,
+            0.871
+          ],
+          "r16_raw": [
+            1.139,
+            0.89
+          ],
+          "r16_comp": [
+            1.051,
+            0.842
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/ft3_oil_painting_1344x768"
+        },
+        {
+          "id": "ft4_cat_fur_whiskers_768x1344",
+          "title": "FT4 · 长毛猫胡须与毛发特写（细密毛发 + 瞳孔）",
+          "stress": "Dense individual fur strands, crisp white whiskers against dark background, emerald iris detail",
+          "width": 768,
+          "height": 1344,
+          "is_new": true,
+          "psnr_raw": 38.45,
+          "ssim_raw": 0.9863,
+          "mae_raw": 1.69,
+          "psnr_comp": 38.44,
+          "ssim_comp": 0.9864,
+          "mae_comp": 1.7,
+          "r16_gt": [
+            0.927,
+            1.014
+          ],
+          "r16_raw": [
+            1.018,
+            1.069
+          ],
+          "r16_comp": [
+            0.901,
+            0.931
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/ft4_cat_fur_whiskers_768x1344"
+        },
+        {
+          "id": "ft5_silk_embroidery_768x1344",
+          "title": "FT5 · 丝绸刺绣与蕾丝织物（金线微纹 + 丝绸）",
+          "stress": "Intricate gold-thread floral embroidery, delicate lace mesh, and ultra-smooth ivory satin highlights",
+          "width": 768,
+          "height": 1344,
+          "is_new": true,
+          "psnr_raw": 33.98,
+          "ssim_raw": 0.981,
+          "mae_raw": 2.8,
+          "psnr_comp": 33.96,
+          "ssim_comp": 0.9808,
+          "mae_comp": 2.81,
+          "r16_gt": [
+            0.96,
+            0.977
+          ],
+          "r16_raw": [
+            0.986,
+            0.994
+          ],
+          "r16_comp": [
+            0.937,
+            0.943
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/ft5_silk_embroidery_768x1344"
+        },
+        {
+          "id": "ft6_newspaper_wood_1344x768",
+          "title": "FT6 · 复古报纸细字印刷 + 胡桃木纹瓷杯",
+          "stress": "Tiny crisp serif newspaper text columns, halftone dots, fine wood grain, and smooth porcelain highlight",
+          "width": 1344,
+          "height": 768,
+          "is_new": true,
+          "psnr_raw": 38.74,
+          "ssim_raw": 0.9862,
+          "mae_raw": 1.44,
+          "psnr_comp": 38.82,
+          "ssim_comp": 0.9873,
+          "mae_comp": 1.42,
+          "r16_gt": [
+            1.14,
+            1.087
+          ],
+          "r16_raw": [
+            1.405,
+            1.308
+          ],
+          "r16_comp": [
+            1.042,
+            1.008
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/ft6_newspaper_wood_1344x768"
+        },
+        {
+          "id": "hc3_portrait_face_768x1344",
+          "title": "HC3 · 特写人脸/眼白/睫毛",
+          "stress": "Smooth skin gradients, eyelashes, iris reflections, and fine hair crossing central vertical seams (tests perceptual artifacts)",
+          "width": 768,
+          "height": 1344,
+          "is_new": false,
+          "psnr_raw": 42.55,
+          "ssim_raw": 0.9897,
+          "mae_raw": 1.26,
+          "psnr_comp": 42.22,
+          "ssim_comp": 0.9875,
+          "mae_comp": 1.33,
+          "r16_gt": [
+            1.536,
+            2.299
+          ],
+          "r16_raw": [
+            1.833,
+            2.537
+          ],
+          "r16_comp": [
+            1.107,
+            1.384
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/hc3_portrait_face_768x1344"
+        },
+        {
+          "id": "hc1_glass_sky_1344x768",
+          "title": "HC1 · 平滑天空与玻璃幕墙网格",
+          "stress": "Flat gradient sky + straight architectural mullions under smooth lateral pan (tests micro-seams & low-freq banding)",
+          "width": 1344,
+          "height": 768,
+          "is_new": false,
+          "psnr_raw": 34.94,
+          "ssim_raw": 0.9812,
+          "mae_raw": 2.89,
+          "psnr_comp": 34.88,
+          "ssim_comp": 0.979,
+          "mae_comp": 2.93,
+          "r16_gt": [
+            1.518,
+            1.584
+          ],
+          "r16_raw": [
+            1.603,
+            1.688
+          ],
+          "r16_comp": [
+            1.352,
+            1.351
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/hc1_glass_sky_1344x768"
+        },
+        {
+          "id": "hc2_tokyo_train_1344x768",
+          "title": "HC2 · 东京电车与锐利站牌文字",
+          "stress": "Rapid horizontal scrolling text, thin metal railings, and tiled pillars across multiple anchor lines (tests jelly/smear)",
+          "width": 1344,
+          "height": 768,
+          "is_new": false,
+          "psnr_raw": 37.58,
+          "ssim_raw": 0.9826,
+          "mae_raw": 1.84,
+          "psnr_comp": 37.45,
+          "ssim_comp": 0.9803,
+          "mae_comp": 1.94,
+          "r16_gt": [
+            1.798,
+            1.275
+          ],
+          "r16_raw": [
+            1.865,
+            1.314
+          ],
+          "r16_comp": [
+            1.41,
+            1.092
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/hc2_tokyo_train_1344x768"
+        },
+        {
+          "id": "hc4_pool_caustics_1344x768",
+          "title": "HC4 · 泳池马赛克与水波焦散",
+          "stress": "High-frequency repetitive square mosaic tiles + dancing bright refractive caustics under forward dolly (tests aliasing & flicker)",
+          "width": 1344,
+          "height": 768,
+          "is_new": false,
+          "psnr_raw": 32.67,
+          "ssim_raw": 0.9752,
+          "mae_raw": 4.25,
+          "psnr_comp": 32.59,
+          "ssim_comp": 0.9719,
+          "mae_comp": 4.31,
+          "r16_gt": [
+            2.031,
+            2.628
+          ],
+          "r16_raw": [
+            2.029,
+            2.61
+          ],
+          "r16_comp": [
+            1.671,
+            2.181
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/hc4_pool_caustics_1344x768"
+        },
+        {
+          "id": "hc5_vintage_tram_768x1344",
+          "title": "HC5 · 复古欧式电车挡风玻璃",
+          "stress": "",
+          "width": 768,
+          "height": 1344,
+          "is_new": false,
+          "psnr_raw": 38.63,
+          "ssim_raw": 0.9803,
+          "mae_raw": 1.88,
+          "psnr_comp": 38.43,
+          "ssim_comp": 0.9778,
+          "mae_comp": 1.97,
+          "r16_gt": [
+            1.483,
+            1.672
+          ],
+          "r16_raw": [
+            1.68,
+            1.742
+          ],
+          "r16_comp": [
+            1.256,
+            1.301
+          ],
+          "prefix": "assets/vllm-omni-pr10/photos/hc5_vintage_tram_768x1344"
+        }
+      ],
+      "profiles": [
+        {
+          "id": "a100_sm80",
+          "hardware": "1× NVIDIA A100-SXM4-80GB (SM80)",
+          "summary": "Full fusion on both arms (FP16 4.53 GiB + qk_norm_rope + SiluAndMul + scaled_residual), pure eager. Total GPU kernel launches cut 4.74× (43,193 → 9,118), winning across all 5 kernel groups.",
+          "kernel_breakdown": [
+            {
+              "group": "GEMM (QKV / O / FFN)",
+              "main_s": 19.05,
+              "pr_s": 11.44,
+              "speedup": "1.67×"
+            },
+            {
+              "group": "Attention (28-tile SDPA vs 3D Window)",
+              "main_s": 3.49,
+              "pr_s": 3.35,
+              "speedup": "1.04×"
+            },
+            {
+              "group": "Norm / RoPE",
+              "main_s": 3.42,
+              "pr_s": 0.68,
+              "speedup": "5.00×"
+            },
+            {
+              "group": "Elementwise / SwiGLU / ScaledRes",
+              "main_s": 1.57,
+              "pr_s": 0.74,
+              "speedup": "2.12×"
+            },
+            {
+              "group": "Copy / Concat",
+              "main_s": 0.49,
+              "pr_s": 0.06,
+              "speedup": "8.60×"
+            }
+          ],
+          "traces": [
+            {
+              "name": "1344×768 · 10s (243f)",
+              "size": "664 KB",
+              "path": "assets/vllm-omni-pr10/traces_a100/h3_vae_1344x768_10s.json.gz",
+              "note": "PID 1 = main (28 tiles) · PID 2 = Window-Register"
+            },
+            {
+              "name": "1344×768 · 5s (124f)",
+              "size": "333 KB",
+              "path": "assets/vllm-omni-pr10/traces_a100/h3_vae_1344x768_5s.json.gz",
+              "note": "PID 1 = main · PID 2 = Window-Register"
+            },
+            {
+              "name": "1024×576 · 10s (243f)",
+              "size": "500 KB",
+              "path": "assets/vllm-omni-pr10/traces_a100/h3_vae_1024x576_10s.json.gz",
+              "note": "PID 1 = main (15 tiles) · PID 2 = Window-Register"
+            },
+            {
+              "name": "1024×576 · 5s (124f)",
+              "size": "250 KB",
+              "path": "assets/vllm-omni-pr10/traces_a100/h3_vae_1024x576_5s.json.gz",
+              "note": "PID 1 = main · PID 2 = Window-Register"
+            }
+          ]
+        },
+        {
+          "id": "h200_sm90",
+          "hardware": "1× / 4× / 8× NVIDIA H200-140GB (SM90 · PR #11)",
+          "summary": "Hopper SM90 CuTe DSL WGMMA + 4D TMA 3D sliding-window kernel reaches 1.465 ms (FP16) / 1.424 ms (BF16) = 90.4%–93.0% of dense cuDNN FA3 with 0 spills, beating 28-tile FA3 by 1.22×. 1× H200 10s: 9.32s → 4.95s (1.88×); 8× H200 10s: 1.45s → 0.81s (1.80×).",
+          "kernel_breakdown": [
+            {
+              "group": "1× H200 · 1344×768 · 10s Total",
+              "main_s": 9.32,
+              "pr_s": 4.95,
+              "speedup": "1.88×"
+            },
+            {
+              "group": "4× H200 (VAE-PP=4) · 1344×768 · 10s",
+              "main_s": 2.42,
+              "pr_s": 1.44,
+              "speedup": "1.68×"
+            },
+            {
+              "group": "8× H200 (VAE-PP=8) · 1344×768 · 10s",
+              "main_s": 1.45,
+              "pr_s": 0.81,
+              "speedup": "1.80×"
+            }
+          ],
+          "traces": [
+            {
+              "name": "H200 · 1344×768 · 10s (243f)",
+              "size": "542 KB",
+              "path": "assets/vllm-omni-pr10/traces_h200/h3_vae_1344x768_10s.json.gz",
+              "note": "PID 1 = main · PID 2 = SM90 CuTe WGMMA+TMA"
+            },
+            {
+              "name": "H200 · 1344×768 · 5s (124f)",
+              "size": "272 KB",
+              "path": "assets/vllm-omni-pr10/traces_h200/h3_vae_1344x768_5s.json.gz",
+              "note": "PID 1 = main · PID 2 = SM90 CuTe WGMMA+TMA"
+            },
+            {
+              "name": "H200 · 1024×576 · 10s (243f)",
+              "size": "402 KB",
+              "path": "assets/vllm-omni-pr10/traces_h200/h3_vae_1024x576_10s.json.gz",
+              "note": "PID 1 = main · PID 2 = SM90 CuTe WGMMA+TMA"
+            },
+            {
+              "name": "H200 · 1024×576 · 5s (124f)",
+              "size": "202 KB",
+              "path": "assets/vllm-omni-pr10/traces_h200/h3_vae_1024x576_5s.json.gz",
+              "note": "PID 1 = main · PID 2 = SM90 CuTe WGMMA+TMA"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
