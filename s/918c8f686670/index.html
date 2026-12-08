@@ -92,6 +92,15 @@
   }
   iframe { display: block; width: 100%; height: 700px; border: 0; }
   .mini-tbl th, .mini-tbl td { padding: 5px 8px; font-size: 12px; }
+
+  .fig-box { margin: 10px 0 12px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; text-align: center; background: #fff; }
+  .fig-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .detail-list { margin: 6px 0 14px 18px; padding: 0; color: #374151; font-size: 12.5px; line-height: 1.65; }
+  .detail-list li { margin-bottom: 5px; }
+  .ref-list { margin: 6px 0 0 18px; padding: 0; color: #4b5563; font-size: 12px; line-height: 1.6; }
+  .ref-list li { margin-bottom: 4px; }
+  .ref-list a { color: #1d4ed8; text-decoration: none; }
+  .ref-list a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -188,6 +197,25 @@
       <iframe id="pf-frame" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
     </div>
   </div>
+
+  <h2>4. 方法架构、关键细节与参考文献</h2>
+  <div class="fig-box">
+    <img src="./assets/h3_vae_method_3d.svg" alt="MiniMax-H3 Video VAE: 256px Overlap-Tile vs Window-Register Decoder" loading="lazy" />
+  </div>
+  <ul class="detail-list">
+    <li><b>问题背景：</b>MiniMax-H3 36 层 2.42B <code>ViT3DDecoder</code> 在 <code>16×16</code> latent 窗口（<code>[-1, 1]</code> 3D RoPE + 5 个后缀 register token）上训练，高分辨率被迫回退 256px 重叠分块（64px 重叠，15–28 tiles/chunk），重复约 <code>1.78×–1.99×</code> Token GEMM；而直接全图注意会触发 RoPE 频率稀释、周期相位混叠与 register 平移等变破坏。</li>
+    <li><b>Window-Register 单通解码（opt-in，默认关闭）：</b>以 <code>1.0×</code> 无重叠 Token GEMM 替代重叠分块，结合步长对齐 FP32 空间 RoPE（<code>step = 2/16</code>）、均匀 <code>w=1</code> 严格定基 <code>16×16×T</code> 滑窗 Shared-KV Triton 核（A100 <code>4.12 ms/L</code>，<code>0</code> register spills，跨硬件支持 SM80–SM120 与 ROCm）及 Exact-RoPE 4-Anchor Smoothstep <code>log(w)</code> 空间锚定寄存器（默认 <code>grid_stride=12</code>），同时消除块接缝与运动物体果冻拖影。</li>
+    <li><b>纯空间逐帧 <code>16px</code> 相干补偿（<code>deblock_patch_edges_2d</code>）：</b>在 <code>proj_out</code> 解包后按 <code>transform_rev.std</code> 对齐像素尺度，用 <code>C^∞</code> 平滑门控仅对平滑渐变区（皮肤/天空/眼白）的 <code>16px</code> 锯齿阶跃做反斜坡补偿，零时域混合、零锐边模糊（<code>10.35 ms/chunk</code>）。</li>
+    <li><b>多卡并行与安全回退：</b>支持 <code>parallel_tiling</code> 纵横比感知 2D Split-Halo 并行（<code>halo_lat=4</code> = 64px，36 层零通信 + 1 次 <code>all_gather</code> 与 2D 羽化融合）；CPU、小尺寸（<code>H,W ≤ 16</code>）、<code>B ≠ 1</code> 或无 autocast FP32 自动回退原版 <code>tiled_decode</code>。</li>
+  </ul>
+  <ol class="ref-list">
+    <li><b>Register Tokens in Vision Transformers:</b> T. Darcet, M. Oquab, J. Mairal, P. Bojanowski, <i>"Vision Transformers Need Registers"</i>, ICLR 2024 (Outstanding Paper), <a href="https://arxiv.org/abs/2309.16588" target="_blank" rel="noopener">arXiv:2309.16588</a>.</li>
+    <li><b>Attention Sinks &amp; Sliding-Window Extrapolation:</b> G. Xiao, Y. Tian, B. Chen, S. Han, M. Lewis, <i>"Efficient Streaming Language Models with Attention Sinks"</i>, ICLR 2024, <a href="https://arxiv.org/abs/2309.17453" target="_blank" rel="noopener">arXiv:2309.17453</a>.</li>
+    <li><b>Rotary Position Embedding &amp; 2D Extrapolation:</b> J. Su et al., <i>"RoFormer"</i>, <a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">arXiv:2104.09864</a>; B. Heo et al., <i>"Rotary Position Embedding for Vision Transformer"</i>, ECCV 2024, <a href="https://arxiv.org/abs/2403.13298" target="_blank" rel="noopener">arXiv:2403.13298</a>.</li>
+    <li><b>Clamped Exact-Cardinality Sliding-Window Attention:</b> A. Hassani et al., <i>"Neighborhood Attention Transformer"</i>, CVPR 2023, <a href="https://arxiv.org/abs/2204.07143" target="_blank" rel="noopener">arXiv:2204.07143</a>; <i>"Generalized Neighborhood Attention"</i>, 2025, <a href="https://arxiv.org/abs/2504.16922" target="_blank" rel="noopener">arXiv:2504.16922</a>.</li>
+    <li><b>IO-Aware Online-Softmax Attention Tiling:</b> T. Dao, <i>"FlashAttention-2"</i>, ICLR 2024, <a href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener">arXiv:2307.08691</a>.</li>
+    <li><b>Evaluated Model &amp; Few-Step Adapter:</b> <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3" target="_blank" rel="noopener">MiniMaxAI/MiniMax-H3</a> &amp; <a href="https://huggingface.co/lightx2v/Minimax-h3-Turbo" target="_blank" rel="noopener">lightx2v/Minimax-h3-Turbo</a>.</li>
+  </ol>
 </div>
 
 <script>
