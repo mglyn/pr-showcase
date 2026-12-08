@@ -232,7 +232,8 @@ let vidRaf = null;
 let curTraceId = null;
 let pfReady = false, pfMounted = false, lastLoadedKey = "", pingTimer = null;
 
-function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}` : ""; }
+const ASSET_VER = "20261208b";
+function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}?v=${ASSET_VER}` : ""; }
 function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
 
 function renderMeta() {
