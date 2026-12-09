@@ -102,11 +102,6 @@
 
   .fig-box { margin: 10px 0 12px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; text-align: center; background: #fff; }
   .fig-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-  .sm90-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-top: 12px; align-items: start; }
-  @media (max-width: 1080px) { .sm90-grid { grid-template-columns: 1fr; } }
-  .sub-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; background: #fff; }
-  .sub-title { font-size: 12.5px; font-weight: 700; color: #1f2937; margin: 0 0 8px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .sub-note { font-size: 11.5px; color: #6b7280; margin-top: 8px; line-height: 1.5; }
   .detail-list { margin: 6px 0 14px 18px; padding: 0; color: #374151; font-size: 12.5px; line-height: 1.65; }
   .detail-list li { margin-bottom: 5px; }
   .ref-list { margin: 6px 0 0 18px; padding: 0; color: #4b5563; font-size: 12px; line-height: 1.6; }
@@ -217,58 +212,6 @@
     </table>
   </div>
 
-  <div class="sm90-grid">
-    <div class="sub-card" style="overflow-x:auto;">
-      <div class="sub-title">
-        <span>PR #11 · Hopper SM90 3D 滑窗 + 4-Anchor 注意力微基准（1× H200）</span>
-        <span class="muted" style="font-weight:400;font-size:11.5px;">H=32, D=64, win_w=16, grid_stride=12</span>
-      </div>
-      <table class="mini-tbl">
-        <thead><tr>
-          <th>3D Shape</th>
-          <th>triton_generic</th>
-          <th>cuda_sm90_cute_tma</th>
-          <th>vs Triton</th>
-        </tr></thead>
-        <tbody>
-          <tr><td><b>768p_3d_t6 · FP16</b> <span class="muted">(6×48×84)</span></td><td>2.011 ms · 151.9 TF/s</td><td><b>1.619 ms · 188.6 TF/s</b></td><td class="pass">1.24×</td></tr>
-          <tr><td><b>768p_3d_t6 · BF16</b> <span class="muted">(6×48×84)</span></td><td>2.004 ms · 152.4 TF/s</td><td><b>1.605 ms · 190.3 TF/s</b></td><td class="pass">1.25×</td></tr>
-          <tr><td><b>768p_3d_t5 · FP16</b> <span class="muted">(5×48×84)</span></td><td>1.743 ms · 121.8 TF/s</td><td><b>1.240 ms · 171.1 TF/s</b></td><td class="pass">1.41×</td></tr>
-          <tr><td><b>768p_3d_t7 · FP16</b> <span class="muted">(7×48×84)</span></td><td>2.281 ms · 182.2 TF/s</td><td><b>2.232 ms · 186.1 TF/s</b></td><td class="pass">1.02×</td></tr>
-          <tr><td><b>576p_3d_t6 · FP16</b> <span class="muted">(6×36×64)</span></td><td>1.118 ms · 156.1 TF/s</td><td><b>0.907 ms · 192.5 TF/s</b></td><td class="pass">1.23×</td></tr>
-          <tr><td><b>portrait_3d_t6 · FP16</b> <span class="muted">(6×84×48)</span></td><td>1.999 ms · 152.7 TF/s</td><td><b>1.691 ms · 180.6 TF/s</b></td><td class="pass">1.18×</td></tr>
-          <tr><td><b>768p_2d_t1 · FP16</b> <span class="muted">(1×48×84)</span></td><td>0.142 ms</td><td>0.139 ms <span class="muted">(Triton fallthrough)</span></td><td class="muted">—</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="sub-card" style="overflow-x:auto;">
-      <div class="sub-title">
-        <span>PR #11 · 1× H200 1344×768 · 10s 算子分类拆解</span>
-        <span class="muted" style="font-weight:400;font-size:11.5px;">100% Classified · other_ms = 0.0</span>
-      </div>
-      <table class="mini-tbl">
-        <thead><tr>
-          <th>类别</th>
-          <th>main</th>
-          <th>WinVAE SM90</th>
-          <th>收益</th>
-        </tr></thead>
-        <tbody>
-          <tr><td><b>Total GPU Kernels</b></td><td>45,209</td><td><b>11,288</b></td><td class="pass">4.01× fewer</td></tr>
-          <tr><td><b>GEMM</b></td><td>4,911.4 ms</td><td><b>2,808.8 ms</b></td><td class="pass">1.75×</td></tr>
-          <tr><td><b>Attention</b> <span class="muted">(vs 28-tile FA3)</span></td><td>1,691.0 ms</td><td><b>1,516.8 ms</b></td><td class="pass">1.11×</td></tr>
-          <tr><td><b>Norm / RoPE</b></td><td>1,650.4 ms</td><td><b>353.9 ms</b></td><td class="pass">4.66×</td></tr>
-          <tr><td><b>Elem / SwiGLU / ScaledRes / Deblock</b></td><td>861.5 ms</td><td><b>308.9 ms</b></td><td class="pass">2.79×</td></tr>
-          <tr><td><b>Copy / Cat</b></td><td>8.7 ms</td><td><b>7.5 ms</b></td><td class="pass">1.16×</td></tr>
-          <tr><td><b>GPU Idle / Busy</b></td><td>78.2 ms (99.2%)</td><td><b>21.0 ms (99.6%)</b></td><td class="pass">3.72× less idle</td></tr>
-        </tbody>
-      </table>
-      <div class="sub-note">
-        Official MiniMax VAE GT 质量（<code>1× H200</code>，零权重修改）：横屏 <code>1344×768</code> <b class="pass">41.35 dB / SSIM 0.9899</b>，竖屏 <code>768×1344</code> <b class="pass">37.27 dB / SSIM 0.9832</b>；6 套测试 <b>216/216 passed</b>（<code>c971a52d4</code> 叠于 <code>#10 @ 7038e86b2</code>）。
-      </div>
-    </div>
-  </div>
-
   <h2>4. 方法架构、关键细节与参考文献</h2>
   <div class="fig-box">
     <img src="./assets/h3_vae_method_3d.svg" alt="MiniMax-H3 Video VAE: 256px Overlap-Tile vs Window-Register Decoder" loading="lazy" />
@@ -302,7 +245,7 @@ let vidRaf = null;
 let curTraceId = null;
 let pfReady = false, pfMounted = false, lastLoadedKey = "", pingTimer = null;
 
-const PAGE_VER = "20261209-0105";
+const PAGE_VER = "20261209-0110";
 const SHOWCASE_TOKEN = "918c8f686670";
 function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}?v=${PAGE_VER}` : ""; }
 function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
