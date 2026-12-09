@@ -44,6 +44,12 @@
   .warn { color: #b45309; font-weight: 600; }
   .muted { color: #6b7280; }
   .link-btn { padding: 2px 8px; font-size: 11.5px; color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+  .hw-badge {
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    font-size: 11px; font-weight: 600; vertical-align: middle; margin-right: 4px;
+  }
+  .hw-sm80 { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+  .hw-sm90 { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
 
   /* Unified Video Bar + Dual Identical Players */
   .scrub-bar {
@@ -54,10 +60,12 @@
   .scrub-slider { flex: 1; min-width: 180px; accent-color: #111827; cursor: pointer; }
   .scrub-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #374151; min-width: 96px; text-align: right; }
   .vid-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .vid-grid.single { grid-template-columns: 1fr; }
   @media (max-width: 960px) { .vid-grid { grid-template-columns: 1fr; } }
   .vid-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; background: #fff; }
-  .vid-hdr { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #374151; display: flex; justify-content: space-between; }
+  .vid-hdr { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #374151; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .vid-card video { width: 100%; height: 480px; object-fit: contain; border-radius: 4px; display: block; background: #000; }
+  .vid-grid.single .vid-card video { height: 520px; }
 
   /* Clean Photo A/B Curtain Slider */
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
@@ -115,9 +123,10 @@
   <h1>MiniMax-H3 WinVAE (Video &amp; Image) · 滑窗网格寄存器 + 16px 相干补偿 (main vs PR #10 / #11)</h1>
   <div class="meta" id="meta-line"></div>
 
-  <h2>1. 124 帧 Hard-Case 视频对比</h2>
-  <div style="overflow-x:auto;">
-    <table id="hc-table"></table>
+  <h2>1. 124 帧视频对比（1× A100 #10 + 1× H200 #11）</h2>
+  <div class="bar">
+    <select id="hc-case" onchange="selectHc(this.value)"></select>
+    <span id="hc-metric" class="muted" style="font-size:12px;"></span>
   </div>
   <div class="scrub-bar">
     <button id="btn-play" onclick="togglePlayAll()" style="font-weight:600;min-width:78px;">▶ 播放</button>
@@ -126,18 +135,18 @@
     <button onclick="stepVid(-1)">-1 帧</button>
     <button onclick="stepVid(1)">+1 帧</button>
   </div>
-  <div class="vid-grid">
-    <div class="vid-card">
+  <div class="vid-grid" id="vid-grid">
+    <div class="vid-card" id="card-roi">
       <div class="vid-hdr"><span>2× 最坏 ROI（左 main · 右 Ours）</span><span class="muted" id="vid-roi-meta"></span></div>
       <video id="vid-roi" loop muted playsinline preload="none"></video>
     </div>
-    <div class="vid-card">
-      <div class="vid-hdr"><span>完整画幅（左 main · 右 Ours）</span><span class="muted" id="vid-full-meta"></span></div>
+    <div class="vid-card" id="card-full">
+      <div class="vid-hdr"><span id="vid-full-title">完整画幅（左 main · 右 Ours）</span><span class="muted" id="vid-full-meta"></span></div>
       <video id="vid-full" loop muted playsinline preload="none"></video>
     </div>
   </div>
 
-  <h2>2. 精细纹理像素滑块对比</h2>
+  <h2>2. 精细纹理像素滑块对比（1× A100 #10 + 1× H200 #11）</h2>
   <div class="bar">
     <select id="ab-case" onchange="setAbCase(this.value)"></select>
     <span id="ab-metric" class="muted" style="font-size:12px;"></span>
@@ -151,7 +160,7 @@
         <div class="ab-line" id="line-rgb"></div>
         <div class="ab-handle" id="hdl-rgb">⇄</div>
         <div class="ab-tag left">main (GT)</div>
-        <div class="ab-tag right">Ours</div>
+        <div class="ab-tag right" id="ab-tag-rgb-r">Ours</div>
       </div>
     </div>
     <div class="ab-panel">
@@ -162,7 +171,7 @@
         <div class="ab-line" id="line-diff"></div>
         <div class="ab-handle" id="hdl-diff">⇄</div>
         <div class="ab-tag left">main (0)</div>
-        <div class="ab-tag right">Ours 10× Diff</div>
+        <div class="ab-tag right" id="ab-tag-diff-r">Ours 10× Diff</div>
       </div>
     </div>
   </div>
@@ -234,18 +243,18 @@
 </div>
 
 <script>
-const DATA = {"meta": {"model": "MiniMax-H3 Video VAE (36L) & Image VAE (24L)", "gpu": "1× A100 (SM80) & 1×/4× H200 (SM90)", "mode": "Pure Eager (Full Fusion ON for BOTH arms)", "pr_commit": "7038e86 (mglyn/vllm-omni#10)", "pr_url": "https://github.com/mglyn/vllm-omni/pull/10", "pr11_commit": "c971a52 (mglyn/vllm-omni#11 SM90)", "pr11_url": "https://github.com/mglyn/vllm-omni/pull/11"}, "cases": [{"id": "sm80_1x_1344x768_5s", "hw": "1× A100 (SM80 · Video · #10)", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 13268.8, "pr_ms": 7932.2, "main_vram": 7.1, "pr_vram": 7.32}, {"id": "sm80_1x_1344x768_10s", "hw": "1× A100 (SM80 · Video · #10)", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 26725.5, "pr_ms": 15882.1, "main_vram": 7.42, "pr_vram": 7.65}, {"id": "sm80_1x_img_2048x2048", "hw": "1× A100 (SM80 · Image · #10)", "res": "2048×2048", "duration": "2K", "frames": 1, "tiles": 121, "shape": "1×24×1×128×128", "main_ms": 435.4, "pr_ms": 114.1, "main_vram": 1.63, "pr_vram": 1.99}, {"id": "sm80_1x_img_4096x4096", "hw": "1× A100 (SM80 · Image · #10)", "res": "4096×4096", "duration": "4K", "frames": 1, "tiles": 441, "shape": "1×24×1×256×256", "main_ms": 1639.6, "pr_ms": 451.3, "main_vram": 2.06, "pr_vram": 3.64}, {"id": "sm90_1x_1344x768_5s", "hw": "1× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 4583.7, "pr_ms": 2505.8, "triton_ms": 2521.3, "main_vram": 7.78, "pr_vram": 8.0}, {"id": "sm90_1x_1344x768_10s", "hw": "1× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 9202.7, "pr_ms": 5019.7, "triton_ms": 5060.1, "main_vram": 8.48, "pr_vram": 8.7}, {"id": "sm90_4x_1344x768_5s", "hw": "4× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 1203.3, "pr_ms": 743.2, "triton_ms": 751.2, "main_vram": 7.9, "pr_vram": 6.78}, {"id": "sm90_4x_1344x768_10s", "hw": "4× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 2410.4, "pr_ms": 1487.4, "triton_ms": 1497.1, "main_vram": 8.6, "pr_vram": 7.48}, {"id": "sm90_1x_img_2048x2048", "hw": "1× H200 (SM90 · Image · #11)", "res": "2048×2048", "duration": "2K", "frames": 1, "tiles": 121, "shape": "1×24×1×128×128", "main_ms": 239.48, "pr_ms": 42.56, "dec": 2, "main_vram": 1.82, "pr_vram": 2.05}, {"id": "sm90_1x_img_4096x4096", "hw": "1× H200 (SM90 · Image · #11)", "res": "4096×4096", "duration": "4K", "frames": 1, "tiles": 441, "shape": "1×24×1×256×256", "main_ms": 893.77, "pr_ms": 170.14, "dec": 2, "main_vram": 2.39, "pr_vram": 3.85}], "traces": {"sm80_1x_1344x768_5s": {"file": "assets/traces_a100/h3_vae_1344x768_5s.json.gz", "fname": "h3_vae_1344x768_5s.json.gz", "size_kb": 332.2, "main": {"win_ms": 14052.7, "busy_pct": 99.7, "idle_ms": 36.0, "kernels": 21598, "sweeps": 752, "gemm_ms": 9536.4, "attn_ms": 1741.2, "norm_rope_ms": 1710.1, "elem_ms": 784.1, "copy_cat_ms": 244.9}, "pr": {"win_ms": 8265.3, "busy_pct": 99.9, "idle_ms": 8.2, "kernels": 4561, "gemm_ms": 5787.3, "attn_ms": 1721.7, "norm_rope_ms": 344.6, "elem_ms": 374.5, "copy_cat_ms": 28.9}}, "sm80_1x_1344x768_10s": {"file": "assets/traces_a100/h3_vae_1344x768_10s.json.gz", "fname": "h3_vae_1344x768_10s.json.gz", "size_kb": 663.4, "main": {"win_ms": 28096.3, "busy_pct": 99.7, "idle_ms": 71.3, "kernels": 43193, "sweeps": 1564, "gemm_ms": 19049.7, "attn_ms": 3489.4, "norm_rope_ms": 3424.2, "elem_ms": 1570.3, "copy_cat_ms": 491.3}, "pr": {"win_ms": 16291.9, "busy_pct": 99.9, "idle_ms": 15.4, "kernels": 9118, "gemm_ms": 11438.9, "attn_ms": 3354.5, "norm_rope_ms": 684.3, "elem_ms": 741.6, "copy_cat_ms": 57.1}}, "sm80_1x_img_2048x2048": {"file": "assets/traces_a100/h3_img_vae_2048x2048.json.gz", "fname": "h3_img_vae_2048x2048.json.gz", "size_kb": 1121.2, "main": {"win_ms": 470.1, "busy_pct": 95.2, "idle_ms": 22.7, "kernels": 116693, "gemm_ms": 409.2, "attn_ms": 120.7, "norm_rope_ms": 142.8, "elem_ms": 401.7, "copy_cat_ms": 396.9, "other_ms": 0.0}, "pr": {"win_ms": 115.3, "busy_pct": 97.9, "idle_ms": 2.4, "kernels": 480, "gemm_ms": 67.8, "attn_ms": 21.8, "norm_rope_ms": 9.8, "elem_ms": 11.9, "copy_cat_ms": 1.5, "other_ms": 0.0}}, "sm80_1x_img_4096x4096": {"file": "assets/traces_a100/h3_img_vae_4096x4096.json.gz", "fname": "h3_img_vae_4096x4096.json.gz", "size_kb": 4074.6, "main": {"win_ms": 1766.9, "busy_pct": 92.2, "idle_ms": 137.0, "kernels": 425633, "gemm_ms": 1500.3, "attn_ms": 443.5, "norm_rope_ms": 524.8, "elem_ms": 1482.8, "copy_cat_ms": 1462.6, "other_ms": 0.0}, "pr": {"win_ms": 451.0, "busy_pct": 99.5, "idle_ms": 2.4, "kernels": 480, "gemm_ms": 260.3, "attn_ms": 91.6, "norm_rope_ms": 44.4, "elem_ms": 46.8, "copy_cat_ms": 5.4, "other_ms": 0.0}}, "sm90_1x_1344x768_5s": {"file": "assets/traces_h200/h3_vae_1344x768_5s.json.gz", "fname": "h3_vae_1344x768_5s.json.gz", "size_kb": 279.7, "main": {"win_ms": 4594.6, "busy_pct": 99.1, "idle_ms": 40.8, "kernels": 22606, "gemm_ms": 2453.6, "attn_ms": 841.0, "norm_rope_ms": 824.1, "elem_ms": 431.0, "copy_cat_ms": 4.2, "other_ms": 0.0}, "pr": {"win_ms": 2510.7, "busy_pct": 99.6, "idle_ms": 10.9, "kernels": 5646, "gemm_ms": 1405.1, "attn_ms": 759.4, "norm_rope_ms": 177.0, "elem_ms": 154.7, "copy_cat_ms": 3.7, "other_ms": 0.0}}, "sm90_1x_1344x768_10s": {"file": "assets/traces_h200/h3_vae_1344x768_10s.json.gz", "fname": "h3_vae_1344x768_10s.json.gz", "size_kb": 558.5, "main": {"win_ms": 9201.1, "busy_pct": 99.2, "idle_ms": 78.2, "kernels": 45209, "gemm_ms": 4911.4, "attn_ms": 1691.0, "norm_rope_ms": 1650.4, "elem_ms": 861.5, "copy_cat_ms": 8.7, "other_ms": 0.0}, "pr": {"win_ms": 5016.9, "busy_pct": 99.6, "idle_ms": 21.0, "kernels": 11288, "gemm_ms": 2808.8, "attn_ms": 1516.8, "norm_rope_ms": 353.9, "elem_ms": 308.9, "copy_cat_ms": 7.5, "other_ms": 0.0}}, "sm90_1x_img_2048x2048": {"file": "assets/traces_h200/h3_img_vae_2048x2048.json.gz", "fname": "h3_img_vae_2048x2048.json.gz", "size_kb": 1066.1, "main": {"win_ms": 341.9, "busy_pct": 74.6, "idle_ms": 86.8, "kernels": 116693, "gemm_ms": 142.6, "attn_ms": 84.7, "norm_rope_ms": 81.2, "elem_ms": 385.2, "copy_cat_ms": 87.4, "other_ms": 0.0}, "pr": {"win_ms": 43.2, "busy_pct": 91.4, "idle_ms": 3.7, "kernels": 578, "gemm_ms": 19.1, "attn_ms": 10.6, "norm_rope_ms": 5.6, "elem_ms": 4.0, "copy_cat_ms": 0.3, "other_ms": 0.0}}, "sm90_1x_img_4096x4096": {"file": "assets/traces_h200/h3_img_vae_4096x4096.json.gz", "fname": "h3_img_vae_4096x4096.json.gz", "size_kb": 3874.5, "main": {"win_ms": 1007.5, "busy_pct": 91.5, "idle_ms": 85.2, "kernels": 425633, "gemm_ms": 519.9, "attn_ms": 309.3, "norm_rope_ms": 300.0, "elem_ms": 1413.7, "copy_cat_ms": 322.3, "other_ms": 0.0}, "pr": {"win_ms": 169.6, "busy_pct": 98.2, "idle_ms": 3.0, "kernels": 578, "gemm_ms": 78.5, "attn_ms": 47.7, "norm_rope_ms": 24.5, "elem_ms": 15.4, "copy_cat_ms": 0.5, "other_ms": 0.0}}}, "videos": [{"id": "hc1_glass_sky_1344x768", "short": "HC1 · Flat Sky & Pan", "title": "HC1 · Flat Sky & Panning Glass Facade Grid", "stress": "Flat gradient sky + straight architectural mullions under smooth lateral pan (tests micro-seams & low-freq banding)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3001, "sec_main": 13.28, "sec_ours": 7.93, "speedup": 1.68, "psnr": 37.43, "ssim": 0.9868, "jelly": 1.987, "roi_psnr": 35.32, "roi_jelly": 2.843, "roi_xy": [832, 320], "full_mp4": "assets/videos/hc1_glass_sky_1344x768_full.mp4", "full_poster": "assets/posters/hc1_glass_sky_1344x768_full.webp", "roi_mp4": "assets/videos/hc1_glass_sky_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc1_glass_sky_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc1_glass_sky_1344x768_diag.webp"}, {"id": "hc2_tokyo_train_1344x768", "short": "HC2 · Fast Lateral M", "title": "HC2 · Fast Lateral Motion & Sharp Station Text", "stress": "Rapid horizontal scrolling text, thin metal railings, and tiled pillars across multiple anchor lines (tests jelly/smear)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3002, "sec_main": 13.28, "sec_ours": 7.92, "speedup": 1.68, "psnr": 36.14, "ssim": 0.9815, "jelly": 2.368, "roi_psnr": 32.73, "roi_jelly": 4.091, "roi_xy": [864, 320], "full_mp4": "assets/videos/hc2_tokyo_train_1344x768_full.mp4", "full_poster": "assets/posters/hc2_tokyo_train_1344x768_full.webp", "roi_mp4": "assets/videos/hc2_tokyo_train_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc2_tokyo_train_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc2_tokyo_train_1344x768_diag.webp"}, {"id": "hc3_portrait_face_768x1344", "short": "HC3 · Close-Up Human", "title": "HC3 · Close-Up Human Portrait, Eyes & Fine Hair", "stress": "Smooth skin gradients, eyelashes, iris reflections, and fine hair crossing central vertical seams (tests perceptual artifacts)", "resolution": "768×1344", "width": 768, "height": 1344, "seed": 3003, "sec_main": 13.28, "sec_ours": 7.88, "speedup": 1.69, "psnr": 42.87, "ssim": 0.9916, "jelly": 0.9, "roi_psnr": 37.65, "roi_jelly": 1.949, "roi_xy": [288, 192], "full_mp4": "assets/videos/hc3_portrait_face_768x1344_full.mp4", "full_poster": "assets/posters/hc3_portrait_face_768x1344_full.webp", "roi_mp4": "assets/videos/hc3_portrait_face_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc3_portrait_face_768x1344_worst_roi_2x.webp", "diag_img": "assets/diag/hc3_portrait_face_768x1344_diag.webp"}, {"id": "hc4_pool_caustics_1344x768", "short": "HC4 · Dense Mosaic G", "title": "HC4 · Dense Mosaic Grid & Shimmering Water Caustics", "stress": "High-frequency repetitive square mosaic tiles + dancing bright refractive caustics under forward dolly (tests aliasing & flicker)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3004, "sec_main": 13.33, "sec_ours": 7.86, "speedup": 1.69, "psnr": 40.36, "ssim": 0.99, "jelly": 1.592, "roi_psnr": 38.11, "roi_jelly": 2.117, "roi_xy": [672, 128], "full_mp4": "assets/videos/hc4_pool_caustics_1344x768_full.mp4", "full_poster": "assets/posters/hc4_pool_caustics_1344x768_full.webp", "roi_mp4": "assets/videos/hc4_pool_caustics_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc4_pool_caustics_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc4_pool_caustics_1344x768_diag.webp"}, {"id": "hc5_vintage_tram_768x1344", "short": "HC5 · Vintage Europe", "title": "HC5 · Vintage European Tram & Windshield", "stress": "High-contrast moving tram windshield & pantograph crossing x=256/512 anchor lines (original H200 repro)", "resolution": "768×1344", "width": 768, "height": 1344, "seed": 2026, "sec_main": 13.36, "sec_ours": 7.87, "speedup": 1.7, "psnr": 37.48, "ssim": 0.9875, "jelly": 1.258, "roi_psnr": 35.0, "roi_jelly": 2.212, "roi_xy": [256, 480], "full_mp4": "assets/videos/hc5_vintage_tram_768x1344_full.mp4", "full_poster": "assets/posters/hc5_vintage_tram_768x1344_full.webp", "roi_mp4": "assets/videos/hc5_vintage_tram_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc5_vintage_tram_768x1344_worst_roi_2x.webp", "diag_img": "assets/diag/hc5_vintage_tram_768x1344_diag.webp"}], "photos": [{"id": "h3img_2k_watch", "title": "H3-Image 2K · 瑞士机械表微距 (2048×2048 · 6-step PDD)", "width": 2048, "height": 2048, "psnr_raw": 36.05, "ssim_raw": 0.9875, "psnr_comp": 36.05, "ssim_comp": 0.9875, "prefix": "assets/photos/h3img_2k_watch"}, {"id": "h3img_2k_feast", "title": "H3-Image 2K · 官方木桌盛宴 (2048×2048 · 6-step PDD)", "width": 2048, "height": 2048, "psnr_raw": 33.4, "ssim_raw": 0.9772, "psnr_comp": 33.4, "ssim_comp": 0.9772, "prefix": "assets/photos/h3img_2k_feast"}, {"id": "h3img_4k_watch_crop", "title": "H3-Image 4K · 瑞士机械表 1:1 原像素中心裁切 (4096×4096)", "width": 1024, "height": 1024, "psnr_raw": 40.73, "ssim_raw": 0.9906, "psnr_comp": 40.73, "ssim_comp": 0.9906, "prefix": "assets/photos/h3img_4k_watch_crop"}, {"id": "h3img_4k_feast_crop", "title": "H3-Image 4K · 官方木桌盛宴 1:1 原像素中心裁切 (4096×4096)", "width": 1024, "height": 1024, "psnr_raw": 34.51, "ssim_raw": 0.9811, "psnr_comp": 34.51, "ssim_comp": 0.9811, "prefix": "assets/photos/h3img_4k_feast_crop"}, {"id": "ft1_wool_blanket_1344x768", "title": "FT1 · 编织羊毛毯微距（毛绒纤维 + 褶皱）", "width": 1344, "height": 768, "psnr_raw": 40.42, "ssim_raw": 0.9897, "psnr_comp": 40.31, "ssim_comp": 0.9895, "r16_raw": [1.171, 1.087], "r16_comp": [0.968, 0.931], "prefix": "assets/photos/ft1_wool_blanket_1344x768"}, {"id": "ft2_mechanical_watch_1344x768", "title": "FT2 · 瑞士机械手表机芯微距（齿轮/刻度/玻璃）", "width": 1344, "height": 768, "psnr_raw": 38.07, "ssim_raw": 0.9896, "psnr_comp": 38.1, "ssim_comp": 0.99, "r16_raw": [1.148, 1.201], "r16_comp": [1.015, 1.092], "prefix": "assets/photos/ft2_mechanical_watch_1344x768"}, {"id": "ft3_oil_painting_1344x768", "title": "FT3 · 厚涂油画笔触特写（画布织纹 + 颜料堆叠）", "width": 1344, "height": 768, "psnr_raw": 34.95, "ssim_raw": 0.9711, "psnr_comp": 34.92, "ssim_comp": 0.9705, "r16_raw": [1.139, 0.89], "r16_comp": [1.051, 0.842], "prefix": "assets/photos/ft3_oil_painting_1344x768"}, {"id": "ft4_cat_fur_whiskers_768x1344", "title": "FT4 · 长毛猫胡须与毛发特写（细密毛发 + 瞳孔）", "width": 768, "height": 1344, "psnr_raw": 38.45, "ssim_raw": 0.9863, "psnr_comp": 38.44, "ssim_comp": 0.9864, "r16_raw": [1.018, 1.069], "r16_comp": [0.901, 0.931], "prefix": "assets/photos/ft4_cat_fur_whiskers_768x1344"}, {"id": "ft5_silk_embroidery_768x1344", "title": "FT5 · 丝绸刺绣与蕾丝织物（金线微纹 + 丝绸）", "width": 768, "height": 1344, "psnr_raw": 33.98, "ssim_raw": 0.981, "psnr_comp": 33.96, "ssim_comp": 0.9808, "r16_raw": [0.986, 0.994], "r16_comp": [0.937, 0.943], "prefix": "assets/photos/ft5_silk_embroidery_768x1344"}, {"id": "ft6_newspaper_wood_1344x768", "title": "FT6 · 复古报纸细字印刷 + 胡桃木纹瓷杯", "width": 1344, "height": 768, "psnr_raw": 38.74, "ssim_raw": 0.9862, "psnr_comp": 38.82, "ssim_comp": 0.9873, "r16_raw": [1.405, 1.308], "r16_comp": [1.042, 1.008], "prefix": "assets/photos/ft6_newspaper_wood_1344x768"}, {"id": "hc3_portrait_face_768x1344", "title": "HC3 · 特写人脸/眼白/睫毛", "width": 768, "height": 1344, "psnr_raw": 42.88, "ssim_raw": 0.9917, "psnr_comp": 42.88, "ssim_comp": 0.9917, "r16_raw": [1.833, 2.537], "r16_comp": [1.107, 1.384], "prefix": "assets/photos/hc3_portrait_face_768x1344"}, {"id": "hc1_glass_sky_1344x768", "title": "HC1 · 平滑天空与玻璃幕墙网格", "width": 1344, "height": 768, "psnr_raw": 38.0, "ssim_raw": 0.9878, "psnr_comp": 38.0, "ssim_comp": 0.9878, "r16_raw": [1.603, 1.688], "r16_comp": [1.352, 1.351], "prefix": "assets/photos/hc1_glass_sky_1344x768"}, {"id": "hc2_tokyo_train_1344x768", "title": "HC2 · 东京电车与锐利站牌文字", "width": 1344, "height": 768, "psnr_raw": 35.51, "ssim_raw": 0.9763, "psnr_comp": 35.51, "ssim_comp": 0.9763, "r16_raw": [1.865, 1.314], "r16_comp": [1.41, 1.092], "prefix": "assets/photos/hc2_tokyo_train_1344x768"}, {"id": "hc4_pool_caustics_1344x768", "title": "HC4 · 泳池马赛克与水波焦散", "width": 1344, "height": 768, "psnr_raw": 40.51, "ssim_raw": 0.9905, "psnr_comp": 40.51, "ssim_comp": 0.9905, "r16_raw": [2.029, 2.61], "r16_comp": [1.671, 2.181], "prefix": "assets/photos/hc4_pool_caustics_1344x768"}, {"id": "hc5_vintage_tram_768x1344", "title": "HC5 · 复古欧式电车挡风玻璃", "width": 768, "height": 1344, "psnr_raw": 37.63, "ssim_raw": 0.988, "psnr_comp": 37.63, "ssim_comp": 0.988, "r16_raw": [1.68, 1.742], "r16_comp": [1.256, 1.301], "prefix": "assets/photos/hc5_vintage_tram_768x1344"}]};
+const DATA = {"meta": {"model": "MiniMax-H3 Video VAE (36L) & Image VAE (24L)", "gpu": "1× A100 (SM80) & 1×/4× H200 (SM90)", "mode": "Pure Eager (Full Fusion ON for BOTH arms)", "pr_commit": "7038e86 (mglyn/vllm-omni#10)", "pr_url": "https://github.com/mglyn/vllm-omni/pull/10", "pr11_commit": "c971a52 (mglyn/vllm-omni#11 SM90)", "pr11_url": "https://github.com/mglyn/vllm-omni/pull/11"}, "cases": [{"id": "sm80_1x_1344x768_5s", "hw": "1× A100 (SM80 · Video · #10)", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 13268.8, "pr_ms": 7932.2, "main_vram": 7.1, "pr_vram": 7.32}, {"id": "sm80_1x_1344x768_10s", "hw": "1× A100 (SM80 · Video · #10)", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 26725.5, "pr_ms": 15882.1, "main_vram": 7.42, "pr_vram": 7.65}, {"id": "sm80_1x_img_2048x2048", "hw": "1× A100 (SM80 · Image · #10)", "res": "2048×2048", "duration": "2K", "frames": 1, "tiles": 121, "shape": "1×24×1×128×128", "main_ms": 435.4, "pr_ms": 114.1, "main_vram": 1.63, "pr_vram": 1.99}, {"id": "sm80_1x_img_4096x4096", "hw": "1× A100 (SM80 · Image · #10)", "res": "4096×4096", "duration": "4K", "frames": 1, "tiles": 441, "shape": "1×24×1×256×256", "main_ms": 1639.6, "pr_ms": 451.3, "main_vram": 2.06, "pr_vram": 3.64}, {"id": "sm90_1x_1344x768_5s", "hw": "1× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 4583.7, "pr_ms": 2505.8, "triton_ms": 2521.3, "main_vram": 7.78, "pr_vram": 8.0}, {"id": "sm90_1x_1344x768_10s", "hw": "1× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 9202.7, "pr_ms": 5019.7, "triton_ms": 5060.1, "main_vram": 8.48, "pr_vram": 8.7}, {"id": "sm90_4x_1344x768_5s", "hw": "4× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "5s", "frames": 124, "tiles": 28, "shape": "1×24×37×48×84", "main_ms": 1203.3, "pr_ms": 743.2, "triton_ms": 751.2, "main_vram": 7.9, "pr_vram": 6.78}, {"id": "sm90_4x_1344x768_10s", "hw": "4× H200 (SM90 · Video · #11)", "res": "1344×768", "duration": "10s", "frames": 243, "tiles": 28, "shape": "1×24×72×48×84", "main_ms": 2410.4, "pr_ms": 1487.4, "triton_ms": 1497.1, "main_vram": 8.6, "pr_vram": 7.48}, {"id": "sm90_1x_img_2048x2048", "hw": "1× H200 (SM90 · Image · #11)", "res": "2048×2048", "duration": "2K", "frames": 1, "tiles": 121, "shape": "1×24×1×128×128", "main_ms": 239.48, "pr_ms": 42.56, "dec": 2, "main_vram": 1.82, "pr_vram": 2.05}, {"id": "sm90_1x_img_4096x4096", "hw": "1× H200 (SM90 · Image · #11)", "res": "4096×4096", "duration": "4K", "frames": 1, "tiles": 441, "shape": "1×24×1×256×256", "main_ms": 893.77, "pr_ms": 170.14, "dec": 2, "main_vram": 2.39, "pr_vram": 3.85}], "traces": {"sm80_1x_1344x768_5s": {"file": "assets/traces_a100/h3_vae_1344x768_5s.json.gz", "fname": "h3_vae_1344x768_5s.json.gz", "size_kb": 332.2, "main": {"win_ms": 14052.7, "busy_pct": 99.7, "idle_ms": 36.0, "kernels": 21598, "sweeps": 752, "gemm_ms": 9536.4, "attn_ms": 1741.2, "norm_rope_ms": 1710.1, "elem_ms": 784.1, "copy_cat_ms": 244.9}, "pr": {"win_ms": 8265.3, "busy_pct": 99.9, "idle_ms": 8.2, "kernels": 4561, "gemm_ms": 5787.3, "attn_ms": 1721.7, "norm_rope_ms": 344.6, "elem_ms": 374.5, "copy_cat_ms": 28.9}}, "sm80_1x_1344x768_10s": {"file": "assets/traces_a100/h3_vae_1344x768_10s.json.gz", "fname": "h3_vae_1344x768_10s.json.gz", "size_kb": 663.4, "main": {"win_ms": 28096.3, "busy_pct": 99.7, "idle_ms": 71.3, "kernels": 43193, "sweeps": 1564, "gemm_ms": 19049.7, "attn_ms": 3489.4, "norm_rope_ms": 3424.2, "elem_ms": 1570.3, "copy_cat_ms": 491.3}, "pr": {"win_ms": 16291.9, "busy_pct": 99.9, "idle_ms": 15.4, "kernels": 9118, "gemm_ms": 11438.9, "attn_ms": 3354.5, "norm_rope_ms": 684.3, "elem_ms": 741.6, "copy_cat_ms": 57.1}}, "sm80_1x_img_2048x2048": {"file": "assets/traces_a100/h3_img_vae_2048x2048.json.gz", "fname": "h3_img_vae_2048x2048.json.gz", "size_kb": 1121.2, "main": {"win_ms": 470.1, "busy_pct": 95.2, "idle_ms": 22.7, "kernels": 116693, "gemm_ms": 409.2, "attn_ms": 120.7, "norm_rope_ms": 142.8, "elem_ms": 401.7, "copy_cat_ms": 396.9, "other_ms": 0.0}, "pr": {"win_ms": 115.3, "busy_pct": 97.9, "idle_ms": 2.4, "kernels": 480, "gemm_ms": 67.8, "attn_ms": 21.8, "norm_rope_ms": 9.8, "elem_ms": 11.9, "copy_cat_ms": 1.5, "other_ms": 0.0}}, "sm80_1x_img_4096x4096": {"file": "assets/traces_a100/h3_img_vae_4096x4096.json.gz", "fname": "h3_img_vae_4096x4096.json.gz", "size_kb": 4074.6, "main": {"win_ms": 1766.9, "busy_pct": 92.2, "idle_ms": 137.0, "kernels": 425633, "gemm_ms": 1500.3, "attn_ms": 443.5, "norm_rope_ms": 524.8, "elem_ms": 1482.8, "copy_cat_ms": 1462.6, "other_ms": 0.0}, "pr": {"win_ms": 451.0, "busy_pct": 99.5, "idle_ms": 2.4, "kernels": 480, "gemm_ms": 260.3, "attn_ms": 91.6, "norm_rope_ms": 44.4, "elem_ms": 46.8, "copy_cat_ms": 5.4, "other_ms": 0.0}}, "sm90_1x_1344x768_5s": {"file": "assets/traces_h200/h3_vae_1344x768_5s.json.gz", "fname": "h3_vae_1344x768_5s.json.gz", "size_kb": 279.7, "main": {"win_ms": 4594.6, "busy_pct": 99.1, "idle_ms": 40.8, "kernels": 22606, "gemm_ms": 2453.6, "attn_ms": 841.0, "norm_rope_ms": 824.1, "elem_ms": 431.0, "copy_cat_ms": 4.2, "other_ms": 0.0}, "pr": {"win_ms": 2510.7, "busy_pct": 99.6, "idle_ms": 10.9, "kernels": 5646, "gemm_ms": 1405.1, "attn_ms": 759.4, "norm_rope_ms": 177.0, "elem_ms": 154.7, "copy_cat_ms": 3.7, "other_ms": 0.0}}, "sm90_1x_1344x768_10s": {"file": "assets/traces_h200/h3_vae_1344x768_10s.json.gz", "fname": "h3_vae_1344x768_10s.json.gz", "size_kb": 558.5, "main": {"win_ms": 9201.1, "busy_pct": 99.2, "idle_ms": 78.2, "kernels": 45209, "gemm_ms": 4911.4, "attn_ms": 1691.0, "norm_rope_ms": 1650.4, "elem_ms": 861.5, "copy_cat_ms": 8.7, "other_ms": 0.0}, "pr": {"win_ms": 5016.9, "busy_pct": 99.6, "idle_ms": 21.0, "kernels": 11288, "gemm_ms": 2808.8, "attn_ms": 1516.8, "norm_rope_ms": 353.9, "elem_ms": 308.9, "copy_cat_ms": 7.5, "other_ms": 0.0}}, "sm90_1x_img_2048x2048": {"file": "assets/traces_h200/h3_img_vae_2048x2048.json.gz", "fname": "h3_img_vae_2048x2048.json.gz", "size_kb": 1066.1, "main": {"win_ms": 341.9, "busy_pct": 74.6, "idle_ms": 86.8, "kernels": 116693, "gemm_ms": 142.6, "attn_ms": 84.7, "norm_rope_ms": 81.2, "elem_ms": 385.2, "copy_cat_ms": 87.4, "other_ms": 0.0}, "pr": {"win_ms": 43.2, "busy_pct": 91.4, "idle_ms": 3.7, "kernels": 578, "gemm_ms": 19.1, "attn_ms": 10.6, "norm_rope_ms": 5.6, "elem_ms": 4.0, "copy_cat_ms": 0.3, "other_ms": 0.0}}, "sm90_1x_img_4096x4096": {"file": "assets/traces_h200/h3_img_vae_4096x4096.json.gz", "fname": "h3_img_vae_4096x4096.json.gz", "size_kb": 3874.5, "main": {"win_ms": 1007.5, "busy_pct": 91.5, "idle_ms": 85.2, "kernels": 425633, "gemm_ms": 519.9, "attn_ms": 309.3, "norm_rope_ms": 300.0, "elem_ms": 1413.7, "copy_cat_ms": 322.3, "other_ms": 0.0}, "pr": {"win_ms": 169.6, "busy_pct": 98.2, "idle_ms": 3.0, "kernels": 578, "gemm_ms": 78.5, "attn_ms": 47.7, "norm_rope_ms": 24.5, "elem_ms": 15.4, "copy_cat_ms": 0.5, "other_ms": 0.0}}}, "videos": [{"id": "h200_portrait_tram_768x1344", "hw": "1× H200 (SM90 · #11)", "hw_short": "1× H200 · #11", "arch": "sm90", "short": "H200-V1 · 复古欧式电车街景", "title": "H200-V1 · 复古欧式电车街景 (49-Fwd T2VA)", "stress": "49-forward T2VA 124f portrait video on H200 SM90 CuTe DSL vs main (side-by-side + 2× worst-error ROI)", "resolution": "768×1344", "width": 768, "height": 1344, "sec_main": 4.58, "sec_ours": 2.49, "speedup": 1.84, "psnr": 37.27, "ssim": 0.9832, "jelly": null, "roi_psnr": 33.27, "roi_xy": [288, 896], "full_mp4": "assets/videos/h200_portrait_768x1344_full.mp4", "full_poster": "assets/posters/h200_portrait_768x1344_full.webp", "roi_mp4": "assets/videos/h200_portrait_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/h200_portrait_768x1344_worst_roi_2x.webp"}, {"id": "h200_landscape_yeti_1344x768", "hw": "1× H200 (SM90 · #11)", "hw_short": "1× H200 · #11", "arch": "sm90", "short": "H200-V2 · 雪地巨兽奇幻动画", "title": "H200-V2 · 雪地巨兽奇幻动画 (49-Fwd T2VA)", "stress": "49-forward T2VA 124f landscape video on H200 SM90 CuTe DSL vs main (split-screen)", "resolution": "1344×768", "width": 1344, "height": 768, "sec_main": 4.57, "sec_ours": 2.5, "speedup": 1.83, "psnr": 41.35, "ssim": 0.9899, "jelly": null, "roi_psnr": null, "roi_xy": null, "full_mp4": "assets/videos/h200_landscape_1344x768_full.mp4", "full_poster": "assets/posters/h200_landscape_1344x768_full.webp", "roi_mp4": null, "roi_poster": null}, {"id": "hc1_glass_sky_1344x768", "short": "HC1 · Flat Sky & Pan", "title": "HC1 · Flat Sky & Panning Glass Facade Grid", "stress": "Flat gradient sky + straight architectural mullions under smooth lateral pan (tests micro-seams & low-freq banding)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3001, "sec_main": 13.28, "sec_ours": 7.93, "speedup": 1.68, "psnr": 37.43, "ssim": 0.9868, "jelly": 1.987, "roi_psnr": 35.32, "roi_jelly": 2.843, "roi_xy": [832, 320], "full_mp4": "assets/videos/hc1_glass_sky_1344x768_full.mp4", "full_poster": "assets/posters/hc1_glass_sky_1344x768_full.webp", "roi_mp4": "assets/videos/hc1_glass_sky_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc1_glass_sky_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc1_glass_sky_1344x768_diag.webp", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc2_tokyo_train_1344x768", "short": "HC2 · Fast Lateral M", "title": "HC2 · Fast Lateral Motion & Sharp Station Text", "stress": "Rapid horizontal scrolling text, thin metal railings, and tiled pillars across multiple anchor lines (tests jelly/smear)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3002, "sec_main": 13.28, "sec_ours": 7.92, "speedup": 1.68, "psnr": 36.14, "ssim": 0.9815, "jelly": 2.368, "roi_psnr": 32.73, "roi_jelly": 4.091, "roi_xy": [864, 320], "full_mp4": "assets/videos/hc2_tokyo_train_1344x768_full.mp4", "full_poster": "assets/posters/hc2_tokyo_train_1344x768_full.webp", "roi_mp4": "assets/videos/hc2_tokyo_train_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc2_tokyo_train_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc2_tokyo_train_1344x768_diag.webp", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc3_portrait_face_768x1344", "short": "HC3 · Close-Up Human", "title": "HC3 · Close-Up Human Portrait, Eyes & Fine Hair", "stress": "Smooth skin gradients, eyelashes, iris reflections, and fine hair crossing central vertical seams (tests perceptual artifacts)", "resolution": "768×1344", "width": 768, "height": 1344, "seed": 3003, "sec_main": 13.28, "sec_ours": 7.88, "speedup": 1.69, "psnr": 42.87, "ssim": 0.9916, "jelly": 0.9, "roi_psnr": 37.65, "roi_jelly": 1.949, "roi_xy": [288, 192], "full_mp4": "assets/videos/hc3_portrait_face_768x1344_full.mp4", "full_poster": "assets/posters/hc3_portrait_face_768x1344_full.webp", "roi_mp4": "assets/videos/hc3_portrait_face_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc3_portrait_face_768x1344_worst_roi_2x.webp", "diag_img": "assets/diag/hc3_portrait_face_768x1344_diag.webp", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc4_pool_caustics_1344x768", "short": "HC4 · Dense Mosaic G", "title": "HC4 · Dense Mosaic Grid & Shimmering Water Caustics", "stress": "High-frequency repetitive square mosaic tiles + dancing bright refractive caustics under forward dolly (tests aliasing & flicker)", "resolution": "1344×768", "width": 1344, "height": 768, "seed": 3004, "sec_main": 13.33, "sec_ours": 7.86, "speedup": 1.69, "psnr": 40.36, "ssim": 0.99, "jelly": 1.592, "roi_psnr": 38.11, "roi_jelly": 2.117, "roi_xy": [672, 128], "full_mp4": "assets/videos/hc4_pool_caustics_1344x768_full.mp4", "full_poster": "assets/posters/hc4_pool_caustics_1344x768_full.webp", "roi_mp4": "assets/videos/hc4_pool_caustics_1344x768_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc4_pool_caustics_1344x768_worst_roi_2x.webp", "diag_img": "assets/diag/hc4_pool_caustics_1344x768_diag.webp", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc5_vintage_tram_768x1344", "short": "HC5 · Vintage Europe", "title": "HC5 · Vintage European Tram & Windshield", "stress": "High-contrast moving tram windshield & pantograph crossing x=256/512 anchor lines (original H200 repro)", "resolution": "768×1344", "width": 768, "height": 1344, "seed": 2026, "sec_main": 13.36, "sec_ours": 7.87, "speedup": 1.7, "psnr": 37.48, "ssim": 0.9875, "jelly": 1.258, "roi_psnr": 35.0, "roi_jelly": 2.212, "roi_xy": [256, 480], "full_mp4": "assets/videos/hc5_vintage_tram_768x1344_full.mp4", "full_poster": "assets/posters/hc5_vintage_tram_768x1344_full.webp", "roi_mp4": "assets/videos/hc5_vintage_tram_768x1344_worst_roi_2x.mp4", "roi_poster": "assets/posters/hc5_vintage_tram_768x1344_worst_roi_2x.webp", "diag_img": "assets/diag/hc5_vintage_tram_768x1344_diag.webp", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}], "photos": [{"id": "h200_img_2k_street", "hw": "1× H200 (SM90 · #11)", "hw_short": "1× H200 · #11", "arch": "sm90", "title": "H3-Image 2K · 欧洲复古电车街景 (2048×2048 · 6-step PDD)", "width": 2048, "height": 2048, "psnr_raw": 34.22, "ssim_raw": 0.978, "psnr_comp": 34.22, "ssim_comp": 0.978, "prefix": "assets/photos/h200_img_2k_street"}, {"id": "h200_img_2k_botanical", "hw": "1× H200 (SM90 · #11)", "hw_short": "1× H200 · #11", "arch": "sm90", "title": "H3-Image 2K · 维多利亚温室兰花 (2048×2048 · 6-step PDD)", "width": 2048, "height": 2048, "psnr_raw": 33.44, "ssim_raw": 0.9719, "psnr_comp": 33.44, "ssim_comp": 0.9719, "prefix": "assets/photos/h200_img_2k_botanical"}, {"id": "h200_img_4k_street_crop", "hw": "1× H200 (SM90 · #11)", "hw_short": "1× H200 · #11", "arch": "sm90", "title": "H3-Image 4K · 欧洲复古电车街景 1:1 原像素中心裁切 (4096×4096)", "width": 1024, "height": 1024, "psnr_raw": 34.69, "ssim_raw": 0.9763, "psnr_comp": 34.69, "ssim_comp": 0.9763, "prefix": "assets/photos/h200_img_4k_street_crop"}, {"id": "h200_img_4k_botanical_crop", "hw": "1× H200 (SM90 · #11)", "hw_short": "1× H200 · #11", "arch": "sm90", "title": "H3-Image 4K · 维多利亚温室兰花 1:1 原像素中心裁切 (4096×4096)", "width": 1024, "height": 1024, "psnr_raw": 35.27, "ssim_raw": 0.9802, "psnr_comp": 35.27, "ssim_comp": 0.9802, "prefix": "assets/photos/h200_img_4k_botanical_crop"}, {"id": "h3img_2k_watch", "title": "H3-Image 2K · 瑞士机械表微距 (2048×2048 · 6-step PDD)", "width": 2048, "height": 2048, "psnr_raw": 36.05, "ssim_raw": 0.9875, "psnr_comp": 36.05, "ssim_comp": 0.9875, "prefix": "assets/photos/h3img_2k_watch", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "h3img_2k_feast", "title": "H3-Image 2K · 官方木桌盛宴 (2048×2048 · 6-step PDD)", "width": 2048, "height": 2048, "psnr_raw": 33.4, "ssim_raw": 0.9772, "psnr_comp": 33.4, "ssim_comp": 0.9772, "prefix": "assets/photos/h3img_2k_feast", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "h3img_4k_watch_crop", "title": "H3-Image 4K · 瑞士机械表 1:1 原像素中心裁切 (4096×4096)", "width": 1024, "height": 1024, "psnr_raw": 40.73, "ssim_raw": 0.9906, "psnr_comp": 40.73, "ssim_comp": 0.9906, "prefix": "assets/photos/h3img_4k_watch_crop", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "h3img_4k_feast_crop", "title": "H3-Image 4K · 官方木桌盛宴 1:1 原像素中心裁切 (4096×4096)", "width": 1024, "height": 1024, "psnr_raw": 34.51, "ssim_raw": 0.9811, "psnr_comp": 34.51, "ssim_comp": 0.9811, "prefix": "assets/photos/h3img_4k_feast_crop", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "ft1_wool_blanket_1344x768", "title": "FT1 · 编织羊毛毯微距（毛绒纤维 + 褶皱）", "width": 1344, "height": 768, "psnr_raw": 40.42, "ssim_raw": 0.9897, "psnr_comp": 40.31, "ssim_comp": 0.9895, "r16_raw": [1.171, 1.087], "r16_comp": [0.968, 0.931], "prefix": "assets/photos/ft1_wool_blanket_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "ft2_mechanical_watch_1344x768", "title": "FT2 · 瑞士机械手表机芯微距（齿轮/刻度/玻璃）", "width": 1344, "height": 768, "psnr_raw": 38.07, "ssim_raw": 0.9896, "psnr_comp": 38.1, "ssim_comp": 0.99, "r16_raw": [1.148, 1.201], "r16_comp": [1.015, 1.092], "prefix": "assets/photos/ft2_mechanical_watch_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "ft3_oil_painting_1344x768", "title": "FT3 · 厚涂油画笔触特写（画布织纹 + 颜料堆叠）", "width": 1344, "height": 768, "psnr_raw": 34.95, "ssim_raw": 0.9711, "psnr_comp": 34.92, "ssim_comp": 0.9705, "r16_raw": [1.139, 0.89], "r16_comp": [1.051, 0.842], "prefix": "assets/photos/ft3_oil_painting_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "ft4_cat_fur_whiskers_768x1344", "title": "FT4 · 长毛猫胡须与毛发特写（细密毛发 + 瞳孔）", "width": 768, "height": 1344, "psnr_raw": 38.45, "ssim_raw": 0.9863, "psnr_comp": 38.44, "ssim_comp": 0.9864, "r16_raw": [1.018, 1.069], "r16_comp": [0.901, 0.931], "prefix": "assets/photos/ft4_cat_fur_whiskers_768x1344", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "ft5_silk_embroidery_768x1344", "title": "FT5 · 丝绸刺绣与蕾丝织物（金线微纹 + 丝绸）", "width": 768, "height": 1344, "psnr_raw": 33.98, "ssim_raw": 0.981, "psnr_comp": 33.96, "ssim_comp": 0.9808, "r16_raw": [0.986, 0.994], "r16_comp": [0.937, 0.943], "prefix": "assets/photos/ft5_silk_embroidery_768x1344", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "ft6_newspaper_wood_1344x768", "title": "FT6 · 复古报纸细字印刷 + 胡桃木纹瓷杯", "width": 1344, "height": 768, "psnr_raw": 38.74, "ssim_raw": 0.9862, "psnr_comp": 38.82, "ssim_comp": 0.9873, "r16_raw": [1.405, 1.308], "r16_comp": [1.042, 1.008], "prefix": "assets/photos/ft6_newspaper_wood_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc3_portrait_face_768x1344", "title": "HC3 · 特写人脸/眼白/睫毛", "width": 768, "height": 1344, "psnr_raw": 42.88, "ssim_raw": 0.9917, "psnr_comp": 42.88, "ssim_comp": 0.9917, "r16_raw": [1.833, 2.537], "r16_comp": [1.107, 1.384], "prefix": "assets/photos/hc3_portrait_face_768x1344", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc1_glass_sky_1344x768", "title": "HC1 · 平滑天空与玻璃幕墙网格", "width": 1344, "height": 768, "psnr_raw": 38.0, "ssim_raw": 0.9878, "psnr_comp": 38.0, "ssim_comp": 0.9878, "r16_raw": [1.603, 1.688], "r16_comp": [1.352, 1.351], "prefix": "assets/photos/hc1_glass_sky_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc2_tokyo_train_1344x768", "title": "HC2 · 东京电车与锐利站牌文字", "width": 1344, "height": 768, "psnr_raw": 35.51, "ssim_raw": 0.9763, "psnr_comp": 35.51, "ssim_comp": 0.9763, "r16_raw": [1.865, 1.314], "r16_comp": [1.41, 1.092], "prefix": "assets/photos/hc2_tokyo_train_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc4_pool_caustics_1344x768", "title": "HC4 · 泳池马赛克与水波焦散", "width": 1344, "height": 768, "psnr_raw": 40.51, "ssim_raw": 0.9905, "psnr_comp": 40.51, "ssim_comp": 0.9905, "r16_raw": [2.029, 2.61], "r16_comp": [1.671, 2.181], "prefix": "assets/photos/hc4_pool_caustics_1344x768", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}, {"id": "hc5_vintage_tram_768x1344", "title": "HC5 · 复古欧式电车挡风玻璃", "width": 768, "height": 1344, "psnr_raw": 37.63, "ssim_raw": 0.988, "psnr_comp": 37.63, "ssim_comp": 0.988, "r16_raw": [1.68, 1.742], "r16_comp": [1.256, 1.301], "prefix": "assets/photos/hc5_vintage_tram_768x1344", "hw": "1× A100 (SM80 · #10)", "hw_short": "1× A100 · #10", "arch": "sm80"}]};
 const PF_ORIGIN = "https://ui.perfetto.dev";
 const BLACK_IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=";
 
-let curHc = 2;
+let curHc = 0;
 let curAb = 0;
 let abPct = 50;
 let vidRaf = null;
 let curTraceId = null;
 let pfReady = false, pfMounted = false, lastLoadedKey = "", pingTimer = null;
 
-const PAGE_VER = "20261209-0114";
+const PAGE_VER = "20261209-0132";
 const SHOWCASE_TOKEN = "918c8f686670";
 function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}?v=${PAGE_VER}` : ""; }
 function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
@@ -287,49 +296,89 @@ async function checkSyncStatus() {
   }
 }
 
-/* Section 1: Unified Dual Synchronized Video Players */
-function renderHcTable() {
-  let html = `<thead><tr>
-    <th>Hard Case (124f)</th>
-    <th>分辨率</th>
-    <th>A100 耗时</th>
-    <th>加速比</th>
-    <th>PSNR / SSIM</th>
-    <th>Jelly</th>
-    <th>Worst ROI</th>
-  </tr></thead><tbody>`;
-  DATA.videos.forEach((v, i) => {
-    html += `<tr class="case-row ${i === curHc ? "selected-row" : ""}" onclick="selectHc(${i})">
-      <td><b>${v.title}</b></td>
-      <td>${v.resolution}</td>
-      <td>${v.sec_main.toFixed(2)}s → <b>${v.sec_ours.toFixed(2)}s</b></td>
-      <td class="pass">${v.speedup.toFixed(2)}×</td>
-      <td><b class="pass">${v.psnr.toFixed(2)} dB</b> / ${v.ssim.toFixed(4)}</td>
-      <td>${v.jelly.toFixed(3)}</td>
-      <td><b>${v.roi_psnr.toFixed(2)} dB</b></td>
-    </tr>`;
-  });
-  document.getElementById("hc-table").innerHTML = html + "</tbody>";
+/* Shared Hardware Badge & Grouped Select Helper */
+function hwBadgeHtml(item) {
+  const cls = item.arch === "sm90" ? "hw-sm90" : "hw-sm80";
+  return `<span class="hw-badge ${cls}">${item.hw || "1× A100 (SM80 · #10)"}</span>`;
+}
+
+function buildGroupedOptions(items, labelFn) {
+  const groups = [
+    { arch: "sm90", label: "1× H200 (SM90 · PR #11)" },
+    { arch: "sm80", label: "1× A100 (SM80 · PR #10)" },
+  ];
+  return groups.map(g => {
+    const opts = items
+      .map((item, i) => ({ item, i }))
+      .filter(x => (x.item.arch || "sm80") === g.arch)
+      .map(({ item, i }) => `<option value="${i}">[${item.hw_short || "1× A100 · #10"}] ${labelFn(item)}</option>`)
+      .join("");
+    return opts ? `<optgroup label="${g.label}">${opts}</optgroup>` : "";
+  }).join("");
+}
+
+/* Section 1: Unified Dropdown + Synchronized Video Players */
+function initHcSelect() {
+  const sel = document.getElementById("hc-case");
+  sel.innerHTML = buildGroupedOptions(
+    DATA.videos,
+    v => `${v.title} (${v.resolution} · ${v.sec_main.toFixed(2)}s→${v.sec_ours.toFixed(2)}s · ${v.psnr.toFixed(2)} dB)`
+  );
+  sel.value = String(curHc);
+}
+
+function activeVideos() {
+  const v = DATA.videos[curHc];
+  const vr = document.getElementById("vid-roi");
+  const vf = document.getElementById("vid-full");
+  return v && v.roi_mp4 ? [vr, vf] : [vf];
+}
+
+function masterVideo() {
+  return activeVideos()[0];
 }
 
 function renderHcPlayer() {
   const v = DATA.videos[curHc];
-  document.getElementById("vid-roi-meta").textContent = `${v.roi_psnr.toFixed(2)} dB`;
-  document.getElementById("vid-full-meta").textContent = `${v.resolution} · ${v.psnr.toFixed(2)} dB`;
+  const hasRoi = Boolean(v.roi_mp4);
+  const grid = document.getElementById("vid-grid");
+  const cardRoi = document.getElementById("card-roi");
   const vr = document.getElementById("vid-roi");
   const vf = document.getElementById("vid-full");
+
+  let metricParts = [
+    hwBadgeHtml(v),
+    `${v.resolution}`,
+    `${v.sec_main.toFixed(2)}s → <b>${v.sec_ours.toFixed(2)}s</b> (<b class="pass">${v.speedup.toFixed(2)}×</b>)`,
+    `PSNR <b class="pass">${v.psnr.toFixed(2)} dB</b> · SSIM <b>${v.ssim.toFixed(4)}</b>`,
+  ];
+  if (v.jelly !== null && v.jelly !== undefined) metricParts.push(`Jelly <b>${v.jelly.toFixed(3)}</b>`);
+  if (v.roi_psnr !== null && v.roi_psnr !== undefined) metricParts.push(`Worst ROI <b>${v.roi_psnr.toFixed(2)} dB</b>`);
+  document.getElementById("hc-metric").innerHTML = metricParts.join(" · ");
+
   vr.pause(); vf.pause();
   document.getElementById("btn-play").textContent = "▶ 播放";
   document.getElementById("vid-scrubber").value = "0";
   document.getElementById("vid-time").textContent = "0 / 123 f";
-  vr.poster = url(v.roi_poster); vr.src = url(v.roi_mp4); vr.load();
+
+  if (hasRoi) {
+    cardRoi.style.display = "";
+    grid.classList.remove("single");
+    document.getElementById("vid-roi-meta").innerHTML = `${hwBadgeHtml(v)}ROI ${v.roi_psnr.toFixed(2)} dB`;
+    vr.poster = url(v.roi_poster); vr.src = url(v.roi_mp4); vr.load();
+  } else {
+    cardRoi.style.display = "none";
+    grid.classList.add("single");
+    vr.removeAttribute("src"); vr.removeAttribute("poster"); vr.load();
+  }
+  document.getElementById("vid-full-meta").innerHTML = `${hwBadgeHtml(v)}${v.resolution} · ${v.psnr.toFixed(2)} dB`;
   vf.poster = url(v.full_poster); vf.src = url(v.full_mp4); vf.load();
 }
 
 function vidLoop() {
-  const vr = document.getElementById("vid-roi");
-  if (!vr.paused && !vr.ended) {
-    const f = Math.min(123, Math.round(vr.currentTime * 24));
+  const m = masterVideo();
+  if (!m.paused && !m.ended) {
+    const f = Math.min(123, Math.round(m.currentTime * 24));
     document.getElementById("vid-scrubber").value = String(f);
     document.getElementById("vid-time").textContent = `${f} / 123 f`;
     vidRaf = requestAnimationFrame(vidLoop);
@@ -338,32 +387,36 @@ function vidLoop() {
   }
 }
 
-window.selectHc = function(i) { curHc = i; renderHcTable(); renderHcPlayer(); };
+window.selectHc = function(i) {
+  curHc = Number(i);
+  const sel = document.getElementById("hc-case");
+  if (sel) sel.value = String(curHc);
+  renderHcPlayer();
+};
 
 window.togglePlayAll = function() {
-  const vr = document.getElementById("vid-roi");
-  const vf = document.getElementById("vid-full");
+  const vids = activeVideos();
+  const m = vids[0];
   const btn = document.getElementById("btn-play");
-  if (vr.paused) {
-    vf.currentTime = vr.currentTime;
-    vr.play().catch(() => {});
-    vf.play().catch(() => {});
+  if (m.paused) {
+    vids.forEach(el => { if (el !== m) el.currentTime = m.currentTime; });
+    vids.forEach(el => { el.play().catch(() => {}); });
     btn.textContent = "⏸ 暂停";
     if (!vidRaf) vidRaf = requestAnimationFrame(vidLoop);
   } else {
-    vr.pause(); vf.pause();
+    vids.forEach(el => el.pause());
     btn.textContent = "▶ 播放";
   }
 };
 
 window.stepVid = function(df) {
-  const vr = document.getElementById("vid-roi");
-  const vf = document.getElementById("vid-full");
-  vr.pause(); vf.pause();
+  const vids = activeVideos();
+  const m = vids[0];
+  vids.forEach(el => el.pause());
   document.getElementById("btn-play").textContent = "▶ 播放";
-  const f = Math.max(0, Math.min(123, Math.round(vr.currentTime * 24) + df));
+  const f = Math.max(0, Math.min(123, Math.round(m.currentTime * 24) + df));
   const t = f / 24.0;
-  vr.currentTime = t; vf.currentTime = t;
+  vids.forEach(el => { el.currentTime = t; });
   document.getElementById("vid-scrubber").value = String(f);
   document.getElementById("vid-time").textContent = `${f} / 123 f`;
 };
@@ -373,38 +426,42 @@ function initVideoEvents() {
   const vf = document.getElementById("vid-full");
   const scrub = document.getElementById("vid-scrubber");
   let pendingT = null;
-  function seekBoth(t) {
-    if (vr.seeking || vf.seeking) { pendingT = t; return; }
-    vr.currentTime = t;
-    vf.currentTime = t;
+  function seekAll(t) {
+    const vids = activeVideos();
+    if (vids.some(el => el.seeking)) { pendingT = t; return; }
+    vids.forEach(el => { el.currentTime = t; });
   }
   [vr, vf].forEach(el => {
     el.addEventListener("click", () => window.togglePlayAll());
     el.addEventListener("seeked", () => {
-      if (pendingT !== null && !vr.seeking && !vf.seeking) {
+      const vids = activeVideos();
+      if (pendingT !== null && !vids.some(x => x.seeking)) {
         const t = pendingT; pendingT = null;
-        vr.currentTime = t; vf.currentTime = t;
+        vids.forEach(x => { x.currentTime = t; });
       }
     });
   });
   scrub.addEventListener("input", e => {
     const f = Number(e.target.value), t = f / 24.0;
-    vr.pause(); vf.pause();
+    activeVideos().forEach(el => el.pause());
     document.getElementById("btn-play").textContent = "▶ 播放";
     document.getElementById("vid-time").textContent = `${f} / 123 f`;
-    seekBoth(t);
+    seekAll(t);
   });
   scrub.addEventListener("change", e => {
     const f = Number(e.target.value), t = f / 24.0;
     pendingT = null;
-    vr.currentTime = t; vf.currentTime = t;
+    activeVideos().forEach(el => { el.currentTime = t; });
   });
 }
 
-/* Section 2: Clean Photo A/B Slider (Zero Drag Glitch, Minimal Controls) */
+/* Section 2: Clean Photo A/B Slider (Unified Grouped Dropdown + Hardware Badge) */
 function initAbSelect() {
   const sel = document.getElementById("ab-case");
-  sel.innerHTML = DATA.photos.map((p, i) => `<option value="${i}">${p.title} (${p.width}×${p.height})</option>`).join("");
+  sel.innerHTML = buildGroupedOptions(
+    DATA.photos,
+    p => `${p.title} (${p.width}×${p.height} · ${p.psnr_comp.toFixed(2)} dB)`
+  );
   sel.value = String(curAb);
 }
 
@@ -426,8 +483,10 @@ function renderAb() {
   document.getElementById("rgb-b").src = url(`${p.prefix}_v2comp_lossless.webp`);
   document.getElementById("diff-a").src = BLACK_IMG;
   document.getElementById("diff-b").src = url(`${p.prefix}_v2comp_diff_fast.webp`);
+  document.getElementById("ab-tag-rgb-r").textContent = `Ours (${p.hw_short || "1× A100 · #10"})`;
+  document.getElementById("ab-tag-diff-r").textContent = `Ours 10× Diff (${p.hw_short || "1× A100 · #10"})`;
   document.getElementById("ab-metric").innerHTML =
-    `PSNR <b class="pass">${p.psnr_comp.toFixed(2)} dB</b> · SSIM <b>${p.ssim_comp.toFixed(4)}</b>`;
+    `${hwBadgeHtml(p)}${p.width}×${p.height} · PSNR <b class="pass">${p.psnr_comp.toFixed(2)} dB</b> · SSIM <b>${p.ssim_comp.toFixed(4)}</b>`;
 }
 
 window.setAbCase = function(v) { curAb = Number(v); renderAb(); };
@@ -587,7 +646,7 @@ window.closePerfetto = function() {
 
 renderMeta();
 checkSyncStatus();
-renderHcTable();
+initHcSelect();
 initVideoEvents();
 renderHcPlayer();
 initAbSelect();
