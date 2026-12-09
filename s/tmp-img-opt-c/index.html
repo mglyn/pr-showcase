@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Temp Preview · Image WinVAE [C] Bubble Fix (Before vs After Perfetto)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px 20px 32px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #111827; background: #fff; }
+  .wrap { max-width: 1520px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 17px; }
+  .sub { color: #4b5563; font-size: 12px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+  button { font: inherit; font-size: 12.5px; padding: 5px 12px; border: 1px solid #d1d5db; border-radius: 5px; background: #fff; cursor: pointer; }
+  button.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap; }
+  th { background: #f9fafb; font-weight: 600; border-top: 1px solid #e5e7eb; }
+  th:first-child, td:first-child { text-align: left; }
+  .pass { color: #047857; font-weight: 700; }
+  .pf-box { border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
+  .pf-bar { padding: 6px 10px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; font-size: 12px; color: #374151; display: flex; justify-content: space-between; }
+  iframe { display: block; width: 100%; height: 760px; border: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>临时预览 · Image WinVAE 方案 [C] 空泡消除对比（1× H200 · Before vs After）</h1>
+  <div class="sub">优化内容：① O(1) 缓存 <code>prepare_decoder_weights</code>（消除开头 1.24 ms 遍历空泡）② 缓存设备缓冲消除 <code>DtoH/HtoD</code> 同步 ③ 2-Launch 融合 Triton Deblock（消除尾部 ~116 个碎片小核，零 <code>clone()</code>/转置）</div>
+  <div class="tabs">
+    <button id="btn-2048x2048" class="active" onclick="selectCase('2048x2048')">2K · 2048×2048 (43.23 → 40.85 ms)</button>
+    <button id="btn-4096x4096" onclick="selectCase('4096x4096')">4K · 4096×4096 (168.42 → 164.91 ms)</button>
+    <span style="color:#6b7280;font-size:12px;">PID 1 = Before (当前主仓 PR #11896) · PID 2 = After [C] · W/S 缩放 · A/D 平移</span>
+  </div>
+  <table id="stats-tbl"></table>
+  <div class="pf-box">
+    <div class="pf-bar"><span id="pf-status">正在初始化 Perfetto UI…</span><a id="dl-link" href="#" download style="color:#1d4ed8;text-decoration:none;">下载 .json.gz</a></div>
+    <iframe id="pf-frame" src="https://ui.perfetto.dev/#!/?mode=embedded" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+</div>
+<script>
+const VER = "20261209-0833";
+const SUMMARY = {"cases": {"2048x2048": {"fname": "h3_img_optc_2048x2048.json.gz", "size_kb": 11.1, "before": {"med_ms": 43.23, "win_ms": 43.07, "busy_ms": 39.24, "busy_pct": 91.1, "idle_ms": 3.83, "max_gap_ms": 1.24, "dtoh_htod": 2, "kernels": 579, "gemm_ms": 19.02, "attn_ms": 10.47, "norm_rope_ms": 5.55, "deblock_ms": 0.0, "elem_ms": 3.96, "copy_cat_ms": 0.24}, "after": {"med_ms": 40.85, "win_ms": 40.77, "busy_ms": 38.34, "busy_pct": 94.0, "idle_ms": 2.43, "max_gap_ms": 0.23, "dtoh_htod": 0, "kernels": 463, "gemm_ms": 18.97, "attn_ms": 10.34, "norm_rope_ms": 5.59, "deblock_ms": 0.17, "elem_ms": 3.08, "copy_cat_ms": 0.19}}, "4096x4096": {"fname": "h3_img_optc_4096x4096.json.gz", "size_kb": 11.9, "before": {"med_ms": 168.42, "win_ms": 176.57, "busy_ms": 173.61, "busy_pct": 98.3, "idle_ms": 2.97, "max_gap_ms": 1.22, "dtoh_htod": 2, "kernels": 579, "gemm_ms": 82.58, "attn_ms": 50.19, "norm_rope_ms": 24.51, "deblock_ms": 0.0, "elem_ms": 15.87, "copy_cat_ms": 0.46}, "after": {"med_ms": 164.91, "win_ms": 167.17, "busy_ms": 165.64, "busy_pct": 99.1, "idle_ms": 1.53, "max_gap_ms": 0.26, "dtoh_htod": 0, "kernels": 463, "gemm_ms": 79.46, "attn_ms": 47.99, "norm_rope_ms": 24.55, "deblock_ms": 0.86, "elem_ms": 12.52, "copy_cat_ms": 0.26}}}};
+const PF_ORIGIN = "https://ui.perfetto.dev";
+let cur = "2048x2048", pfReady = false, lastKey = "";
+
+function renderTable(cname) {
+  const c = SUMMARY.cases[cname], b = c.before, a = c.after;
+  const spd = (b.med_ms / a.med_ms).toFixed(2);
+  document.getElementById("stats-tbl").innerHTML = `<thead><tr>
+    <th>Arm (${cname} · ${c.size_kb} KB)</th><th>Median (ms)</th><th>Trace Win</th><th>Busy %</th><th>Idle (ms)</th><th>Max Bubble</th><th>DtoH/HtoD</th><th>Kernels</th><th>GEMM</th><th>Attn</th><th>Norm/RoPE</th><th>Deblock</th><th>Elem</th><th>Copy/Cat</th>
+  </tr></thead><tbody>
+    <tr><td><b>PID 1 · Before (PR #11896)</b></td><td>${b.med_ms.toFixed(2)}</td><td>${b.win_ms.toFixed(2)}</td><td>${b.busy_pct.toFixed(1)}%</td><td>${b.idle_ms.toFixed(2)}</td><td>${b.max_gap_ms.toFixed(2)} ms</td><td>${b.dtoh_htod}</td><td>${b.kernels}</td><td>${b.gemm_ms.toFixed(2)}</td><td>${b.attn_ms.toFixed(2)}</td><td>${b.norm_rope_ms.toFixed(2)}</td><td>(in Elem)</td><td>${b.elem_ms.toFixed(2)}</td><td>${b.copy_cat_ms.toFixed(2)}</td></tr>
+    <tr><td><b>PID 2 · After [C]</b></td><td class="pass">${a.med_ms.toFixed(2)} (${spd}×)</td><td class="pass">${a.win_ms.toFixed(2)}</td><td class="pass">${a.busy_pct.toFixed(1)}%</td><td class="pass">${a.idle_ms.toFixed(2)}</td><td class="pass">${a.max_gap_ms.toFixed(2)} ms</td><td class="pass">${a.dtoh_htod}</td><td class="pass">${a.kernels}</td><td>${a.gemm_ms.toFixed(2)}</td><td>${a.attn_ms.toFixed(2)}</td><td>${a.norm_rope_ms.toFixed(2)}</td><td class="pass">${a.deblock_ms.toFixed(2)}</td><td class="pass">${a.elem_ms.toFixed(2)}</td><td>${a.copy_cat_ms.toFixed(2)}</td></tr>
+  </tbody>`;
+}
+
+async function pushTrace() {
+  const c = SUMMARY.cases[cur];
+  renderTable(cur);
+  const rel = `./traces/${c.fname}?v=${VER}`;
+  document.getElementById("dl-link").href = rel;
+  document.getElementById("dl-link").download = c.fname;
+  const st = document.getElementById("pf-status");
+  if (!pfReady) { st.textContent = `正在初始化 Perfetto UI (${cur})…`; return; }
+  if (lastKey === cur) return;
+  st.textContent = `正在载入 ${c.fname} (${c.size_kb} KB)…`;
+  try {
+    const resp = await fetch(rel, { mode: "cors" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const buf = await resp.arrayBuffer();
+    document.getElementById("pf-frame").contentWindow.postMessage({
+      perfetto: { buffer: buf, title: `Image WinVAE [C] ${cur} (Before vs After)`, fileName: c.fname, keepApiOpen: true }
+    }, PF_ORIGIN, [buf]);
+    lastKey = cur;
+    st.textContent = `${cur} 已载入 · PID 1=Before, PID 2=After [C]`;
+  } catch (e) {
+    st.textContent = `载入失败：${e.message}`;
+  }
+}
+
+window.selectCase = function(cname) {
+  cur = cname;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.id === `btn-${cname}`));
+  pushTrace();
+};
+
+const ping = setInterval(() => {
+  if (pfReady) { clearInterval(ping); return; }
+  try { document.getElementById("pf-frame").contentWindow.postMessage("PING", PF_ORIGIN); } catch (_) {}
+}, 200);
+
+window.addEventListener("message", ev => {
+  if (ev.origin === PF_ORIGIN && ev.data === "PONG" && !pfReady) {
+    pfReady = true;
+    clearInterval(ping);
+    pushTrace();
+  }
+});
+
+renderTable(cur);
+</script>
+</body>
+</html>
