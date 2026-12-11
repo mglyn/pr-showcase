@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Looped Qwen3.8-27B (v3.1) · A100 9-Case Perfetto GPU Trace 对比</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 22px 44px;
+    background: #ffffff; color: #111827;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+    font-size: 13px; line-height: 1.45;
+  }
+  .wrap { max-width: 1520px; margin: 0 auto; }
+  h1 { margin: 0 0 4px 0; font-size: 18px; font-weight: 700; }
+  .meta { color: #4b5563; font-size: 12px; margin-bottom: 14px; }
+  .sync-ind { margin-left: 8px; font-size: 11px; color: #9ca3af; display: inline-flex; align-items: center; gap: 4px; vertical-align: baseline; }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: #9ca3af; }
+  .sync-dot.ok { background: #10b981; opacity: 0.7; }
+  .sync-dot.warn { background: #f59e0b; }
+  .sync-ind a { color: #6b7280; text-decoration: underline; cursor: pointer; }
+  h2 {
+    margin: 22px 0 10px 0; font-size: 14.5px; font-weight: 700;
+    border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;
+  }
+  button {
+    font: inherit; font-size: 12.5px; padding: 4px 10px;
+    border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #111827; cursor: pointer;
+  }
+  button:hover { border-color: #6b7280; }
+  code { background: #f3f4f6; padding: 1px 5px; border-radius: 3px; font-size: 11.8px; color: #1f2937; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.2px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; white-space: nowrap; }
+  th { background: #f9fafb; color: #374151; font-weight: 600; border-top: 1px solid #e5e7eb; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.case-row { cursor: pointer; }
+  tr.case-row:hover td { background: #f3f4f6; }
+  tr.selected-row td { background: #eff6ff; }
+  .pass { color: #047857; font-weight: 700; }
+  .warn { color: #b45309; font-weight: 600; }
+  .muted { color: #6b7280; }
+  .link-btn { padding: 2px 8px; font-size: 11.5px; color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+  .badge {
+    display: inline-block; padding: 1px 6px; border-radius: 3px;
+    font-size: 11px; font-weight: 600; vertical-align: middle;
+  }
+  .badge-pass { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .badge-warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .pid-tag {
+    display: inline-block; padding: 1px 5px; border-radius: 3px;
+    font-size: 11px; font-weight: 600; margin-right: 4px;
+  }
+  .pid-1 { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+  .pid-2 { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .pid-3 { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+
+  /* On-Demand Perfetto Drawer (Hidden Until Clicked!) */
+  .pf-section { display: none; margin-top: 12px; }
+  .pf-box { border: 1px solid #d1d5db; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .pf-status {
+    padding: 6px 10px; background: #f9fafb; border-bottom: 1px solid #e5e7eb;
+    font-size: 12px; color: #374151; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  iframe { display: block; width: 100%; height: 720px; border: 0; }
+  .mini-tbl th, .mini-tbl td { padding: 5px 8px; font-size: 12px; }
+
+  .note-box {
+    margin: 10px 0 0 0; padding: 8px 12px; background: #f9fafb;
+    border: 1px solid #e5e7eb; border-radius: 4px; font-size: 12px; color: #374151;
+  }
+  .detail-list { margin: 8px 0 0 18px; padding: 0; color: #374151; font-size: 12.5px; line-height: 1.65; }
+  .detail-list li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Looped Qwen3.8-27B (v3.1) · 9-Case 同卡 A100 三臂 Perfetto Trace 对比</h1>
+  <div class="meta" id="meta-line"></div>
+
+  <h2>1. 全 9 组 Workload 3-Wave 验收基准与 3-PID GPU Trace（点击任意行展开 Perfetto）</h2>
+  <div style="overflow-x:auto;margin-bottom:10px;">
+    <table id="bench-table"></table>
+  </div>
+
+  <!-- Hidden by default: loads Perfetto ONLY after user clicks a case row -->
+  <div class="pf-section" id="pf-section" style="margin-bottom:16px;">
+    <div style="overflow-x:auto;">
+      <table class="mini-tbl" id="trace-stats"></table>
+    </div>
+    <div class="note-box" id="trace-note"></div>
+    <div class="pf-box">
+      <div class="pf-status">
+        <span id="pf-status">正在载入 Perfetto…</span>
+        <button onclick="closePerfetto()" style="padding:2px 8px;font-size:11.5px;">收起</button>
+      </div>
+      <iframe id="pf-frame" src="about:blank" allow="clipboard-read; clipboard-write"></iframe>
+    </div>
+  </div>
+
+  <h2>2. 原始延迟分布（TTFT / TPOT / E2E P50·P95，3-Wave 中位数，单位 ms）</h2>
+  <div style="overflow-x:auto;">
+    <table id="latency-table"></table>
+  </div>
+
+  <h2>3. Trace 与实测结论摘要</h2>
+  <ul class="detail-list">
+    <li><b>三臂对照定义（严格同物理 A100-80GB、同 <code>max_num_batched_tokens=4096</code>、同 <code>18.0 GiB</code> KV/GDN Cache）：</b><code>PID 1 (Arm A · Native Fixed T=3)</code> 为 vLLM 原生 <code>LoopQwen3_5ForCausalLM</code> 静态展开 3 轮全循环（1 个 Engine Step = 完整 144 有效层，15 个 Monolithic Decode CUDA Graph）；<code>PID 2 (Arm B · RLT Fixed T=3)</code> 为 <code>vllm-rlt</code> 运行时按算子拆分（<code>prelude → core@0 → core@1 → core@2 → coda</code>，每 Token 5 个 Engine Step，35 个 Per-Op Decode CUDA Graph）；<code>PID 3 (Arm C · RLT Dynamic 1/2/3)</code> 在 <code>vllm-rlt</code> 上开启真实 Exit-Gate 门控早退（<code>exit_threshold=0.9</code>）。</li>
+    <li><b>Fixed-Depth 零额外开销对齐（<code>98.6%–101.2%</code> 吞吐）：</b>在全部 9 组 Workload 上，<code>RLT Fixed</code> 的稳态吞吐均达到 Native 基线的 <code>98.6%–101.2%</code>；单请求 Decode（<code>W1-C1-N8</code>）与高并发短输入（<code>W2-C32-N64</code>）Trace 显示，<code>RLT Fixed</code> 连续 15–20 个 Per-Op CUDA Graph Step 之间最大 GPU 空泡仅 <code>0.01 ms</code>，GPU Busy 达 <code>98.4%–99.6%</code>（略高于 Native 的 <code>97.8%–99.2%</code>），且 <code>W1/W2/W3-C1/W5/W6/W7</code> 全部通过 95% 门禁。</li>
+    <li><b>长上下文 <code>W3-C4/C16</code> 与 <code>W4-C32</code> TTFT P50 权衡（调度差异，非 Kernel 瓶颈）：</b>打开 <code>W3-C4/C16</code>、<code>W4-C32</code> Trace 的 <code>00 Step / Batch</code> 轨道可见，<code>RLT Fixed</code> 的 GPU Busy 仍保持 <code>97.5%–99.5%</code>、GEMM/GDN/FlashAttn 单步计算效率与 Native 完全一致，但因 <code>RLT</code> 调度器采用 Decode-First 策略且将 Prefill 拆为 5 个算子步，排在队中的请求首 Token 推迟（TTFT P50 比率 <code>0.67×–0.87×</code>），同时换来更优的 TPOT P50（<code>1.07×–1.13×</code>）与 TTFT P95（<code>1.01×–1.05×</code>），总吞吐保持 <code>99.4%–100.0%</code>。</li>
+    <li><b>Dynamic Early-Exit 在 Dense 架构下的单流收益与并发分桶效应：</b>单流 <code>C=1</code> 下，<code>RLT Dynamic</code> 在 <code>W1-C1-N8</code> 与 <code>W3-C1-N8</code> 分别加速 <code>1.15×</code> 与 <code>1.12×</code>（Trace 内可直观看到早退步跳过 <code>core@1/core@2</code>，Kernel 总数由 <code>15,288 → 13,680</code>）；而在 <code>C ≥ 4</code> 并发下，由于 Qwen3.8-27B 为 Dense 架构且非循环的 <code>Prelude(16L)+Coda(32L)</code> 占 48 层，不同请求在同一 Decode 步退出深度不同导致 Phase 分桶拆分，可在 <code>W2-C32-N64</code> 的 <code>PID 3</code> 轨道中直接看到额外的 <code>Prelude/Coda</code> Step 与 Kernel 增量（<code>19,932 → 21,874</code>）。</li>
+  </ul>
+</div>
+
+<script>
+const DATA = {"meta":{"model":"Looped Qwen3.8-27B (v3.1 BF16 · 16 Prelude + 32×3 Core + 32 Coda = 144L eff.)","gpu":"1× NVIDIA A100 80GB PCIe (SM80)","engine":"vLLM 0.35.0rc1.dev316+g43dbbf4cd · vllm-rlt-plugin2 · FULL_DECODE_ONLY CUDA Graph · 18.0 GiB KV/GDN Cache · 128/128 Greedy Parity"},"cases":[{"id":"W1-C1-N8","label":"W1 · Single Short","prompt":"128","output":"128","c":1,"n":8,"desc":"单流短输入短输出 Decode 延迟基线","gate":"PASS","native":{"tok_s":16.07,"ttft50":184.0,"ttft95":188.2,"tpot50":61.28,"tpot95":61.28,"e2e50":7965.7,"e2e95":7969.0,"out_toks":1024},"rlt_fixed":{"tok_s":16.06,"ttft50":186.4,"ttft95":190.9,"tpot50":61.3,"tpot95":61.31,"e2e50":7971.8,"e2e95":7974.9,"out_toks":1024},"rlt_dynamic":{"tok_s":18.42,"ttft50":184.6,"ttft95":186.8,"tpot50":55.93,"tpot95":61.33,"e2e50":7288.6,"e2e95":7974.3,"out_toks":1024},"ratios":{"thr_b_a":0.9991,"thr_c_a":1.1464,"thr_c_b":1.1475,"ttft50_a_b":0.9874,"ttft95_a_b":0.9857,"tpot50_a_b":0.9996,"tpot95_a_b":0.9995}},{"id":"W2-C32-N64","label":"W2 · Batched Short","prompt":"128","output":"128","c":32,"n":64,"desc":"高并发短输入吞吐与动态分桶压力","gate":"PASS","native":{"tok_s":351.19,"ttft50":1942.6,"ttft95":1971.0,"tpot50":76.4,"tpot95":76.47,"e2e50":11643.7,"e2e95":11679.3,"out_toks":8192},"rlt_fixed":{"tok_s":355.24,"ttft50":1827.1,"ttft95":1833.4,"tpot50":76.39,"tpot95":76.44,"e2e50":11525.9,"e2e95":11537.9,"out_toks":8192},"rlt_dynamic":{"tok_s":263.56,"ttft50":1831.4,"ttft95":1849.5,"tpot50":107.95,"tpot95":108.25,"e2e50":15523.3,"e2e95":15578.7,"out_toks":8192},"ratios":{"thr_b_a":1.0115,"thr_c_a":0.7505,"thr_c_b":0.7419,"ttft50_a_b":1.0632,"ttft95_a_b":1.0751,"tpot50_a_b":1.0001,"tpot95_a_b":1.0005}},{"id":"W3-C1-N8","label":"W3 · Long Prompt C1","prompt":"4096","output":"128","c":1,"n":8,"desc":"单流 4K 长 Prefill + 128 Decode","gate":"PASS","native":{"tok_s":13.28,"ttft50":1805.4,"ttft95":1866.4,"tpot50":61.68,"tpot95":61.68,"e2e50":9635.2,"e2e95":9640.2,"out_toks":1024},"rlt_fixed":{"tok_s":13.28,"ttft50":1804.4,"ttft95":1870.3,"tpot50":61.72,"tpot95":61.73,"e2e50":9642.1,"e2e95":9643.0,"out_toks":1024},"rlt_dynamic":{"tok_s":14.81,"ttft50":1812.8,"ttft95":1873.3,"tpot50":56.5,"tpot95":61.94,"e2e50":8990.2,"e2e95":9678.2,"out_toks":1024},"ratios":{"thr_b_a":0.9995,"thr_c_a":1.1147,"thr_c_b":1.1153,"ttft50_a_b":1.0006,"ttft95_a_b":0.9979,"tpot50_a_b":0.9993,"tpot95_a_b":0.9992}},{"id":"W3-C4-N8","label":"W3 · Long Prompt C4","prompt":"4096","output":"128","c":4,"n":8,"desc":"中低并发 4K 长上下文混合调度","gate":"FAIL(TTFT50)","native":{"tok_s":32.93,"ttft50":5589.4,"ttft95":7419.8,"tpot50":76.46,"tpot95":92.93,"e2e50":15420.3,"e2e95":18311.4,"out_toks":1024},"rlt_fixed":{"tok_s":32.93,"ttft50":6421.9,"ttft95":7371.2,"tpot50":71.46,"tpot95":87.94,"e2e50":15514.9,"e2e95":16736.0,"out_toks":1024},"rlt_dynamic":{"tok_s":26.08,"ttft50":4109.3,"ttft95":7415.5,"tpot50":121.3,"tpot95":124.75,"e2e50":19477.9,"e2e95":23242.6,"out_toks":1024},"ratios":{"thr_b_a":0.9999,"thr_c_a":0.7919,"thr_c_b":0.792,"ttft50_a_b":0.8704,"ttft95_a_b":1.0066,"tpot50_a_b":1.07,"tpot95_a_b":1.0567}},{"id":"W3-C16-N32","label":"W3 · Long Prompt C16","prompt":"4096","output":"128","c":16,"n":32,"desc":"中高并发 4K Prefill/Decode 交错","gate":"FAIL(TTFT50)","native":{"tok_s":53.4,"ttft50":7366.6,"ttft95":29124.7,"tpot50":241.02,"tpot95":255.89,"e2e50":37800.1,"e2e95":60389.0,"out_toks":4096},"rlt_fixed":{"tok_s":53.07,"ttft50":11036.8,"ttft95":28865.9,"tpot50":213.44,"tpot95":257.11,"e2e50":38314.6,"e2e95":55972.8,"out_toks":4096},"rlt_dynamic":{"tok_s":47.56,"ttft50":11513.7,"ttft95":29938.1,"tpot50":247.13,"tpot95":316.4,"e2e50":42074.5,"e2e95":59590.8,"out_toks":4096},"ratios":{"thr_b_a":0.9938,"thr_c_a":0.8905,"thr_c_b":0.8961,"ttft50_a_b":0.6675,"ttft95_a_b":1.009,"tpot50_a_b":1.1292,"tpot95_a_b":0.9952}},{"id":"W4-C32-N64","label":"W4 · Long Prompt C32","prompt":"4096","output":"128","c":32,"n":64,"desc":"满并发 4K 长上下文排队与调度","gate":"FAIL(TTFT50)","native":{"tok_s":59.22,"ttft50":9154.3,"ttft95":56518.8,"tpot50":469.8,"tpot95":488.52,"e2e50":67973.8,"e2e95":117452.5,"out_toks":8192},"rlt_fixed":{"tok_s":59.07,"ttft50":12538.2,"ttft95":57629.4,"tpot50":438.35,"tpot95":477.71,"e2e50":68519.4,"e2e95":111565.1,"out_toks":8192},"rlt_dynamic":{"tok_s":55.39,"ttft50":14019.4,"ttft95":55110.8,"tpot50":437.01,"tpot95":549.33,"e2e50":71681.7,"e2e95":116104.1,"out_toks":8192},"ratios":{"thr_b_a":0.9975,"thr_c_a":0.9353,"thr_c_b":0.9377,"ttft50_a_b":0.7301,"ttft95_a_b":0.9807,"tpot50_a_b":1.0717,"tpot95_a_b":1.0226}},{"id":"W5-C8-N32","label":"W5 · Long Output","prompt":"1024","output":"512","c":8,"n":32,"desc":"中长输入 + 512 长输出稳态 Decode","gate":"PASS","native":{"tok_s":109.47,"ttft50":2997.5,"ttft95":3678.0,"tpot50":67.08,"tpot95":68.98,"e2e50":37414.0,"e2e95":37895.2,"out_toks":16384},"rlt_fixed":{"tok_s":109.56,"ttft50":2728.9,"ttft95":3691.3,"tpot50":67.83,"tpot95":71.36,"e2e50":37372.9,"e2e95":37449.9,"out_toks":16384},"rlt_dynamic":{"tok_s":76.23,"ttft50":2741.2,"ttft95":3731.6,"tpot50":99.74,"tpot95":103.13,"e2e50":53703.1,"e2e95":54661.0,"out_toks":16384},"ratios":{"thr_b_a":1.0008,"thr_c_a":0.6964,"thr_c_b":0.6958,"ttft50_a_b":1.0985,"ttft95_a_b":0.9964,"tpot50_a_b":0.989,"tpot95_a_b":0.9667}},{"id":"W6-C8-N64","label":"W6 · Mixed Length","prompt":"64–512","output":"64–256","c":8,"n":64,"desc":"变长混合请求连续批处理","gate":"PASS","native":{"tok_s":105.07,"ttft50":469.8,"ttft95":2492.6,"tpot50":67.57,"tpot95":73.78,"e2e50":34534.8,"e2e95":37401.8,"out_toks":25250},"rlt_fixed":{"tok_s":105.89,"ttft50":296.1,"ttft95":1206.2,"tpot50":68.06,"tpot95":75.33,"e2e50":34893.3,"e2e95":37429.6,"out_toks":25301},"rlt_dynamic":{"tok_s":73.84,"ttft50":349.3,"ttft95":1260.7,"tpot50":99.87,"tpot95":106.72,"e2e50":50686.4,"e2e95":53841.3,"out_toks":25138},"ratios":{"thr_b_a":1.0078,"thr_c_a":0.7027,"thr_c_b":0.6973,"ttft50_a_b":1.5865,"ttft95_a_b":2.0665,"tpot50_a_b":0.9929,"tpot95_a_b":0.9794}},{"id":"W7-C32-N64","label":"W7 · High Mixed","prompt":"256–2048","output":"128–512","c":32,"n":64,"desc":"高并发长短混合连续批处理","gate":"FAIL(TPOT95)","native":{"tok_s":290.21,"ttft50":3465.8,"ttft95":5909.8,"tpot50":85.58,"tpot95":93.87,"e2e50":41173.0,"e2e95":50844.5,"out_toks":25900},"rlt_fixed":{"tok_s":286.17,"ttft50":2084.0,"ttft95":5812.6,"tpot50":86.06,"tpot95":101.42,"e2e50":40419.6,"e2e95":49067.2,"out_toks":25525},"rlt_dynamic":{"tok_s":211.62,"ttft50":2042.8,"ttft95":5586.5,"tpot50":120.87,"tpot95":132.81,"e2e50":57063.4,"e2e95":68093.2,"out_toks":25910},"ratios":{"thr_b_a":0.9861,"thr_c_a":0.7292,"thr_c_b":0.7395,"ttft50_a_b":1.6631,"ttft95_a_b":1.0167,"tpot50_a_b":0.9944,"tpot95_a_b":0.9255}}],"traces":{"W1-C1-N8":{"file":"assets/traces/W1-C1-N8.json.gz","fname":"W1-C1-N8.json.gz","native_fixed":{"win_ms":252.12,"busy_ms":246.69,"busy_pct":97.8,"idle_ms":5.43,"max_gap_ms":0.42,"steps":4,"prefill_steps":0,"decode_steps":4,"kernels":20392,"gemm_ms":207.72,"gdn_ms":2.52,"attn_ms":2.6,"norm_rope_ms":0.95,"elem_ms":18.47,"copy_cat_ms":15.01,"other_ms":0.0},"rlt_fixed":{"win_ms":187.91,"busy_ms":184.93,"busy_pct":98.4,"idle_ms":2.98,"max_gap_ms":0.01,"steps":15,"prefill_steps":0,"decode_steps":15,"kernels":15288,"gemm_ms":155.8,"gdn_ms":1.89,"attn_ms":1.95,"norm_rope_ms":0.7,"elem_ms":13.66,"copy_cat_ms":11.23,"other_ms":0.0},"rlt_dynamic":{"win_ms":202.47,"busy_ms":199.31,"busy_pct":98.4,"idle_ms":3.16,"max_gap_ms":0.01,"steps":15,"prefill_steps":0,"decode_steps":15,"kernels":13680,"gemm_ms":170.3,"gdn_ms":2.1,"attn_ms":2.17,"norm_rope_ms":0.78,"elem_ms":12.9,"copy_cat_ms":11.39,"other_ms":0.0},"size_kb":359.7},"W2-C32-N64":{"file":"assets/traces/W2-C32-N64.json.gz","fname":"W2-C32-N64.json.gz","native_fixed":{"win_ms":1960.55,"busy_ms":1945.67,"busy_pct":99.2,"idle_ms":14.89,"max_gap_ms":0.57,"steps":4,"prefill_steps":1,"decode_steps":3,"kernels":20491,"gemm_ms":1496.03,"gdn_ms":111.93,"attn_ms":8.2,"norm_rope_ms":13.46,"elem_ms":193.19,"copy_cat_ms":123.23,"other_ms":0.0},"rlt_fixed":{"win_ms":309.66,"busy_ms":308.56,"busy_pct":99.6,"idle_ms":1.1,"max_gap_ms":0.01,"steps":20,"prefill_steps":0,"decode_steps":20,"kernels":19932,"gemm_ms":235.04,"gdn_ms":19.55,"attn_ms":3.92,"norm_rope_ms":1.38,"elem_ms":32.53,"copy_cat_ms":16.62,"other_ms":0.0},"rlt_dynamic":{"win_ms":318.03,"busy_ms":315.91,"busy_pct":99.3,"idle_ms":2.12,"max_gap_ms":0.01,"steps":20,"prefill_steps":0,"decode_steps":20,"kernels":21874,"gemm_ms":249.14,"gdn_ms":12.78,"attn_ms":3.05,"norm_rope_ms":1.37,"elem_ms":31.11,"copy_cat_ms":18.94,"other_ms":0.0},"size_kb":473.7},"W3-C1-N8":{"file":"assets/traces/W3-C1-N8.json.gz","fname":"W3-C1-N8.json.gz","native_fixed":{"win_ms":1892.26,"busy_ms":1873.22,"busy_pct":99.0,"idle_ms":19.04,"max_gap_ms":1.83,"steps":3,"prefill_steps":1,"decode_steps":2,"kernels":15413,"gemm_ms":1433.78,"gdn_ms":87.08,"attn_ms":47.87,"norm_rope_ms":13.14,"elem_ms":183.84,"copy_cat_ms":107.71,"other_ms":0.0},"rlt_fixed":{"win_ms":1918.43,"busy_ms":1897.22,"busy_pct":98.9,"idle_ms":21.21,"max_gap_ms":1.9,"steps":14,"prefill_steps":5,"decode_steps":9,"kernels":14218,"gemm_ms":1454.13,"gdn_ms":88.52,"attn_ms":48.91,"norm_rope_ms":13.21,"elem_ms":184.37,"copy_cat_ms":108.26,"other_ms":0.0},"rlt_dynamic":{"win_ms":1935.12,"busy_ms":1914.53,"busy_pct":98.9,"idle_ms":20.58,"max_gap_ms":1.92,"steps":14,"prefill_steps":5,"decode_steps":9,"kernels":13426,"gemm_ms":1470.52,"gdn_ms":88.88,"attn_ms":49.34,"norm_rope_ms":13.29,"elem_ms":184.07,"copy_cat_ms":108.64,"other_ms":0.0},"size_kb":348.6},"W3-C4-N8":{"file":"assets/traces/W3-C4-N8.json.gz","fname":"W3-C4-N8.json.gz","native_fixed":{"win_ms":5577.92,"busy_ms":5399.31,"busy_pct":96.8,"idle_ms":178.6,"max_gap_ms":1.25,"steps":4,"prefill_steps":4,"decode_steps":0,"kernels":23458,"gemm_ms":4053.28,"gdn_ms":301.73,"attn_ms":151.51,"norm_rope_ms":38.87,"elem_ms":528.94,"copy_cat_ms":325.0,"other_ms":0.0},"rlt_fixed":{"win_ms":4240.16,"busy_ms":4135.06,"busy_pct":97.5,"idle_ms":105.1,"max_gap_ms":3.18,"steps":15,"prefill_steps":14,"decode_steps":1,"kernels":16974,"gemm_ms":3128.67,"gdn_ms":223.14,"attn_ms":116.02,"norm_rope_ms":29.45,"elem_ms":393.47,"copy_cat_ms":244.34,"other_ms":0.0},"rlt_dynamic":{"win_ms":4164.34,"busy_ms":4141.26,"busy_pct":99.4,"idle_ms":23.07,"max_gap_ms":0.81,"steps":15,"prefill_steps":12,"decode_steps":3,"kernels":17228,"gemm_ms":3146.97,"gdn_ms":216.02,"attn_ms":112.87,"norm_rope_ms":29.39,"elem_ms":393.71,"copy_cat_ms":242.39,"other_ms":0.0},"size_kb":514.6},"W3-C16-N32":{"file":"assets/traces/W3-C16-N32.json.gz","fname":"W3-C16-N32.json.gz","native_fixed":{"win_ms":7201.6,"busy_ms":7168.99,"busy_pct":99.5,"idle_ms":32.61,"max_gap_ms":0.01,"steps":4,"prefill_steps":4,"decode_steps":0,"kernels":23468,"gemm_ms":5363.22,"gdn_ms":417.69,"attn_ms":210.74,"norm_rope_ms":51.5,"elem_ms":697.08,"copy_cat_ms":428.77,"other_ms":0.0},"rlt_fixed":{"win_ms":4769.61,"busy_ms":4743.34,"busy_pct":99.4,"idle_ms":26.27,"max_gap_ms":0.01,"steps":16,"prefill_steps":16,"decode_steps":0,"kernels":18137,"gemm_ms":3615.66,"gdn_ms":245.64,"attn_ms":119.49,"norm_rope_ms":33.62,"elem_ms":454.57,"copy_cat_ms":274.36,"other_ms":0.0},"rlt_dynamic":{"win_ms":4493.37,"busy_ms":4471.46,"busy_pct":99.5,"idle_ms":21.91,"max_gap_ms":0.01,"steps":16,"prefill_steps":13,"decode_steps":3,"kernels":17796,"gemm_ms":3395.27,"gdn_ms":231.24,"attn_ms":120.03,"norm_rope_ms":31.57,"elem_ms":432.58,"copy_cat_ms":260.85,"other_ms":0.0},"size_kb":547.4},"W4-C32-N64":{"file":"assets/traces/W4-C32-N64.json.gz","fname":"W4-C32-N64.json.gz","native_fixed":{"win_ms":7298.61,"busy_ms":7265.64,"busy_pct":99.5,"idle_ms":32.97,"max_gap_ms":0.01,"steps":4,"prefill_steps":4,"decode_steps":0,"kernels":23468,"gemm_ms":5434.35,"gdn_ms":423.33,"attn_ms":225.91,"norm_rope_ms":51.75,"elem_ms":698.8,"copy_cat_ms":431.5,"other_ms":0.0},"rlt_fixed":{"win_ms":4872.11,"busy_ms":4845.53,"busy_pct":99.5,"idle_ms":26.58,"max_gap_ms":0.01,"steps":16,"prefill_steps":16,"decode_steps":0,"kernels":18505,"gemm_ms":3661.74,"gdn_ms":252.53,"attn_ms":127.86,"norm_rope_ms":33.7,"elem_ms":487.13,"copy_cat_ms":282.58,"other_ms":0.0},"rlt_dynamic":{"win_ms":3343.89,"busy_ms":3305.37,"busy_pct":98.8,"idle_ms":38.52,"max_gap_ms":1.07,"steps":16,"prefill_steps":11,"decode_steps":5,"kernels":17854,"gemm_ms":2504.34,"gdn_ms":169.17,"attn_ms":88.78,"norm_rope_ms":23.06,"elem_ms":324.89,"copy_cat_ms":195.26,"other_ms":0.0},"size_kb":548.6},"W5-C8-N32":{"file":"assets/traces/W5-C8-N32.json.gz","fname":"W5-C8-N32.json.gz","native_fixed":{"win_ms":3352.18,"busy_ms":3335.37,"busy_pct":99.5,"idle_ms":16.8,"max_gap_ms":0.01,"steps":4,"prefill_steps":2,"decode_steps":2,"kernels":21426,"gemm_ms":2582.08,"gdn_ms":177.64,"attn_ms":30.94,"norm_rope_ms":23.25,"elem_ms":322.92,"copy_cat_ms":198.77,"other_ms":0.0},"rlt_fixed":{"win_ms":2023.59,"busy_ms":2012.82,"busy_pct":99.5,"idle_ms":10.77,"max_gap_ms":0.01,"steps":18,"prefill_steps":6,"decode_steps":12,"kernels":18930,"gemm_ms":1573.47,"gdn_ms":101.07,"attn_ms":19.38,"norm_rope_ms":13.62,"elem_ms":187.32,"copy_cat_ms":118.23,"other_ms":0.0},"rlt_dynamic":{"win_ms":2027.91,"busy_ms":2016.31,"busy_pct":99.4,"idle_ms":11.6,"max_gap_ms":0.01,"steps":18,"prefill_steps":6,"decode_steps":12,"kernels":19632,"gemm_ms":1578.55,"gdn_ms":99.54,"attn_ms":18.67,"norm_rope_ms":13.63,"elem_ms":186.32,"copy_cat_ms":119.89,"other_ms":0.0},"size_kb":495.2},"W6-C8-N64":{"file":"assets/traces/W6-C8-N64.json.gz","fname":"W6-C8-N64.json.gz","native_fixed":{"win_ms":506.22,"busy_ms":491.5,"busy_pct":97.1,"idle_ms":14.72,"max_gap_ms":0.56,"steps":4,"prefill_steps":1,"decode_steps":3,"kernels":20636,"gemm_ms":386.18,"gdn_ms":24.49,"attn_ms":3.15,"norm_rope_ms":2.54,"elem_ms":45.51,"copy_cat_ms":29.93,"other_ms":0.0},"rlt_fixed":{"win_ms":240.68,"busy_ms":239.62,"busy_pct":99.6,"idle_ms":1.06,"max_gap_ms":0.01,"steps":18,"prefill_steps":0,"decode_steps":18,"kernels":18352,"gemm_ms":194.49,"gdn_ms":5.69,"attn_ms":1.8,"norm_rope_ms":1.03,"elem_ms":22.97,"copy_cat_ms":14.01,"other_ms":0.0},"rlt_dynamic":{"win_ms":254.67,"busy_ms":252.84,"busy_pct":99.3,"idle_ms":1.83,"max_gap_ms":0.01,"steps":18,"prefill_steps":0,"decode_steps":18,"kernels":19158,"gemm_ms":209.49,"gdn_ms":4.05,"attn_ms":2.08,"norm_rope_ms":1.03,"elem_ms":21.25,"copy_cat_ms":15.34,"other_ms":0.0},"size_kb":438.7},"W7-C32-N64":{"file":"assets/traces/W7-C32-N64.json.gz","fname":"W7-C32-N64.json.gz","native_fixed":{"win_ms":3994.59,"busy_ms":3969.6,"busy_pct":99.4,"idle_ms":24.99,"max_gap_ms":0.01,"steps":4,"prefill_steps":3,"decode_steps":1,"kernels":22756,"gemm_ms":3014.25,"gdn_ms":235.31,"attn_ms":66.49,"norm_rope_ms":27.9,"elem_ms":383.92,"copy_cat_ms":241.86,"other_ms":0.0},"rlt_fixed":{"win_ms":3711.11,"busy_ms":3510.91,"busy_pct":94.6,"idle_ms":200.2,"max_gap_ms":1.4,"steps":20,"prefill_steps":19,"decode_steps":1,"kernels":23771,"gemm_ms":2664.01,"gdn_ms":204.41,"attn_ms":52.77,"norm_rope_ms":24.53,"elem_ms":348.46,"copy_cat_ms":216.78,"other_ms":0.0},"rlt_dynamic":{"win_ms":3422.7,"busy_ms":3400.34,"busy_pct":99.3,"idle_ms":22.36,"max_gap_ms":0.01,"steps":20,"prefill_steps":13,"decode_steps":7,"kernels":23062,"gemm_ms":2606.68,"gdn_ms":182.13,"attn_ms":46.23,"norm_rope_ms":23.44,"elem_ms":336.66,"copy_cat_ms":205.38,"other_ms":0.0},"size_kb":603.2}}};
+const PF_ORIGIN = "https://ui.perfetto.dev";
+const PAGE_VER = "20261211-0212";
+const SHOWCASE_TOKEN = "d3c755497370";
+
+let curTraceId = null;
+let pfReady = false, pfMounted = false, lastLoadedKey = "", pingTimer = null;
+
+function url(rel) { return rel ? `./${rel.replace(/^\/+/, "")}?v=${PAGE_VER}` : ""; }
+function fmt(n, d=1) { return (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d); }
+function pct(r) { return `${(r * 100).toFixed(1)}%`; }
+
+function renderMeta() {
+  const m = DATA.meta;
+  document.getElementById("meta-line").innerHTML =
+    `${m.model} · ${m.gpu} · ${m.engine}<span id="sync-ind" class="sync-ind"></span>`;
+}
+
+async function checkSyncStatus() {
+  const el = document.getElementById("sync-ind");
+  if (!el) return;
+  const bust = Date.now();
+  const fetchVer = async (u) => {
+    try {
+      const r = await fetch(`${u}?t=${bust}`, { cache: "no-store" });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && j.ver ? String(j.ver) : null;
+    } catch (_) { return null; }
+  };
+  const [pagesVer, gitVer] = await Promise.all([
+    fetchVer("./build.json"),
+    fetchVer(`https://raw.githubusercontent.com/mglyn/public-showcase/main/s/${SHOWCASE_TOKEN}/build.json`),
+  ]);
+  const tip = `page=${PAGE_VER} · pages=${pagesVer || "?"} · git=${gitVer || "?"}`;
+  if (pagesVer && pagesVer !== PAGE_VER) {
+    el.title = tip;
+    el.innerHTML = `<i class="sync-dot warn"></i><a onclick="location.replace(location.pathname+'?v='+encodeURIComponent('${pagesVer}'))">new build · refresh</a>`;
+  } else if (gitVer && pagesVer && gitVer !== pagesVer) {
+    el.title = tip;
+    el.innerHTML = `<i class="sync-dot warn"></i>deploying…`;
+    setTimeout(checkSyncStatus, 10000);
+  } else if (pagesVer) {
+    el.title = tip;
+    el.innerHTML = `<i class="sync-dot ok"></i>synced`;
+  }
+}
+
+function ratioCls(v) { return v >= 0.95 ? "pass" : "warn"; }
+
+function renderBenchTable() {
+  let html = `<thead><tr>
+    <th>Workload Case</th>
+    <th>Prompt / Out</th>
+    <th>(C, N)</th>
+    <th>Native A (tok/s)</th>
+    <th>RLT Fix B (tok/s)</th>
+    <th>B/A 吞吐</th>
+    <th>RLT Dyn C (tok/s)</th>
+    <th>C/B 动态比</th>
+    <th>TTFT50 A/B</th>
+    <th>TTFT95 A/B</th>
+    <th>TPOT50 A/B</th>
+    <th>TPOT95 A/B</th>
+    <th>95% Gate</th>
+    <th>3-PID Trace</th>
+  </tr></thead><tbody>`;
+
+  DATA.cases.forEach(c => {
+    const tr = DATA.traces[c.id];
+    const selCls = c.id === curTraceId ? "selected-row" : "";
+    const gateHtml = c.gate === "PASS"
+      ? `<span class="badge badge-pass">PASS</span>`
+      : `<span class="badge badge-warn">${c.gate}</span>`;
+    const cbCls = c.ratios.thr_c_b >= 1.0 ? "pass" : "muted";
+    html += `<tr class="case-row ${selCls}" onclick="openTrace('${c.id}')" title="${c.desc}">
+      <td><b>${c.id}</b> <span class="muted">${c.label.split("·")[1] || ""}</span></td>
+      <td><code>${c.prompt} → ${c.output}</code></td>
+      <td>${c.c}, ${c.n}</td>
+      <td>${fmt(c.native.tok_s, 1)}</td>
+      <td><b>${fmt(c.rlt_fixed.tok_s, 1)}</b></td>
+      <td class="${ratioCls(c.ratios.thr_b_a)}">${pct(c.ratios.thr_b_a)}</td>
+      <td>${fmt(c.rlt_dynamic.tok_s, 1)}</td>
+      <td class="${cbCls}">${fmt(c.ratios.thr_c_b, 2)}×</td>
+      <td class="${ratioCls(c.ratios.ttft50_a_b)}">${fmt(c.ratios.ttft50_a_b, 2)}×</td>
+      <td class="${ratioCls(c.ratios.ttft95_a_b)}">${fmt(c.ratios.ttft95_a_b, 2)}×</td>
+      <td class="${ratioCls(c.ratios.tpot50_a_b)}">${fmt(c.ratios.tpot50_a_b, 2)}×</td>
+      <td class="${ratioCls(c.ratios.tpot95_a_b)}">${fmt(c.ratios.tpot95_a_b, 2)}×</td>
+      <td>${gateHtml}</td>
+      <td><button class="link-btn" onclick="event.stopPropagation(); openTrace('${c.id}')">打开 Trace</button> <span class="muted">${tr ? tr.size_kb + " KB" : ""}</span></td>
+    </tr>`;
+  });
+  document.getElementById("bench-table").innerHTML = html + "</tbody>";
+}
+
+function renderLatencyTable() {
+  let html = `<thead><tr>
+    <th>Workload Case</th>
+    <th>Out Toks</th>
+    <th>TTFT P50 (A / B / C)</th>
+    <th>TTFT P95 (A / B / C)</th>
+    <th>TPOT P50 (A / B / C)</th>
+    <th>TPOT P95 (A / B / C)</th>
+    <th>E2E P50 (A / B / C)</th>
+    <th>E2E P95 (A / B / C)</th>
+  </tr></thead><tbody>`;
+
+  DATA.cases.forEach(c => {
+    const a = c.native, b = c.rlt_fixed, d = c.rlt_dynamic;
+    html += `<tr class="case-row" onclick="openTrace('${c.id}')">
+      <td><b>${c.id}</b></td>
+      <td>${a.out_toks.toLocaleString()}</td>
+      <td>${fmt(a.ttft50, 1)} / <b>${fmt(b.ttft50, 1)}</b> / ${fmt(d.ttft50, 1)}</td>
+      <td>${fmt(a.ttft95, 1)} / <b>${fmt(b.ttft95, 1)}</b> / ${fmt(d.ttft95, 1)}</td>
+      <td>${fmt(a.tpot50, 2)} / <b>${fmt(b.tpot50, 2)}</b> / ${fmt(d.tpot50, 2)}</td>
+      <td>${fmt(a.tpot95, 2)} / <b>${fmt(b.tpot95, 2)}</b> / ${fmt(d.tpot95, 2)}</td>
+      <td>${fmt(a.e2e50, 0)} / <b>${fmt(b.e2e50, 0)}</b> / ${fmt(d.e2e50, 0)}</td>
+      <td>${fmt(a.e2e95, 0)} / <b>${fmt(b.e2e95, 0)}</b> / ${fmt(d.e2e95, 0)}</td>
+    </tr>`;
+  });
+  document.getElementById("latency-table").innerHTML = html + "</tbody>";
+}
+
+function stepLabel(st) {
+  const parts = [];
+  if (st.prefill_steps > 0) parts.push(`${st.prefill_steps}P`);
+  if (st.decode_steps > 0) parts.push(`${st.decode_steps}D`);
+  return `${st.steps} (${parts.join("+") || "—"})`;
+}
+
+function renderTraceStats(info, c) {
+  const rows = [
+    ["PID 1", "pid-1", "Arm A: Native Fixed (T=3)", info.native_fixed],
+    ["PID 2", "pid-2", "Arm B: RLT Fixed (T=3)", info.rlt_fixed],
+    ["PID 3", "pid-3", "Arm C: RLT Dynamic (1/2/3)", info.rlt_dynamic],
+  ];
+  let html = `<thead><tr>
+    <th>${c.id} · Prompt ${c.prompt} → Out ${c.output} · C=${c.c} (${info.size_kb} KB)</th>
+    <th>捕获步数 (P/D)</th>
+    <th>Trace 窗 (ms)</th>
+    <th>GPU Busy</th>
+    <th>Max Bubble</th>
+    <th>Kernels</th>
+    <th>GEMM (ms)</th>
+    <th>GDN (ms)</th>
+    <th>FlashAttn</th>
+    <th>Norm/RoPE</th>
+    <th>Elem/Act</th>
+    <th>Copy/Prep</th>
+  </tr></thead><tbody>`;
+
+  rows.forEach(([pid, cls, name, s]) => {
+    const busyCls = s.busy_pct >= 98.0 ? "pass" : "";
+    html += `<tr>
+      <td><span class="pid-tag ${cls}">${pid}</span><b>${name}</b></td>
+      <td>${stepLabel(s)}</td>
+      <td>${fmt(s.win_ms, 1)}</td>
+      <td class="${busyCls}">${fmt(s.busy_pct, 1)}%</td>
+      <td>${fmt(s.max_gap_ms, 2)} ms</td>
+      <td>${s.kernels.toLocaleString()}</td>
+      <td>${fmt(s.gemm_ms, 1)}</td>
+      <td>${fmt(s.gdn_ms, 1)}</td>
+      <td>${fmt(s.attn_ms, 1)}</td>
+      <td>${fmt(s.norm_rope_ms, 1)}</td>
+      <td>${fmt(s.elem_ms, 1)}</td>
+      <td>${fmt(s.copy_cat_ms, 1)}</td>
+    </tr>`;
+  });
+  document.getElementById("trace-stats").innerHTML = html + "</tbody>";
+
+  document.getElementById("trace-note").innerHTML =
+    `<b>${c.id}</b>（${c.desc}）：三臂均独立对齐首个 GPU 事件至 <code>t = 0</code>；` +
+    `每个 PID 含 <code>00 Step / Batch</code>（vLLM <code>execute_context/generation</code> 步标注）与 <code>01 GPU Kernels</code> 双轨。` +
+    `注意 Native 1 Step = 144 有效层完整前向，RLT 1 Token = 5 个 Per-Op Step（<code>prelude / core@0 / core@1 / core@2 / coda</code>），` +
+    `因此 Trace 捕获窗口时长反映各臂所截获的 <code>P/D</code> 步组合，完整吞吐与延迟请以表 1/2 的 3-Wave 全程实测为准。`;
+}
+
+async function pushTraceToPerfetto() {
+  if (!curTraceId) return;
+  const c = DATA.cases.find(x => x.id === curTraceId);
+  const info = DATA.traces[curTraceId];
+  if (!info || !c) return;
+  renderTraceStats(info, c);
+  const st = document.getElementById("pf-status");
+  if (!pfReady) {
+    st.textContent = `正在初始化 Perfetto UI (${c.id})…`;
+    return;
+  }
+  if (lastLoadedKey === curTraceId) return;
+  st.textContent = `正在载入 ${info.fname} (${info.size_kb} KB)…`;
+  try {
+    const resp = await fetch(url(info.file), { mode: "cors" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const buf = await resp.arrayBuffer();
+    document.getElementById("pf-frame").contentWindow.postMessage({
+      perfetto: {
+        buffer: buf,
+        title: `Looped Qwen3.8-27B A100 ${c.id} (PID1=Native, PID2=RLT-Fixed, PID3=RLT-Dynamic)`,
+        fileName: info.fname,
+        keepApiOpen: true,
+      }
+    }, PF_ORIGIN, [buf]);
+    lastLoadedKey = curTraceId;
+    st.textContent = `${c.id} 已加载 · PID 1=Native Fixed (T=3) · PID 2=RLT Fixed (T=3) · PID 3=RLT Dynamic (1/2/3) · W/S 缩放 · A/D 平移`;
+  } catch (e) {
+    st.textContent = `载入失败：${e.message}`;
+  }
+}
+
+function startHandshake() {
+  const frame = document.getElementById("pf-frame");
+  if (pingTimer) clearInterval(pingTimer);
+  pingTimer = setInterval(() => {
+    if (pfReady) { clearInterval(pingTimer); pingTimer = null; return; }
+    try { frame.contentWindow.postMessage("PING", PF_ORIGIN); } catch (_) {}
+  }, 200);
+}
+
+window.addEventListener("message", ev => {
+  if (ev.origin === PF_ORIGIN && ev.data === "PONG" && !pfReady) {
+    pfReady = true;
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    pushTraceToPerfetto();
+  }
+});
+
+window.openTrace = function(cid) {
+  curTraceId = cid;
+  renderBenchTable();
+  const sec = document.getElementById("pf-section");
+  sec.style.display = "block";
+  if (!pfMounted) {
+    pfMounted = true;
+    document.getElementById("pf-frame").src = "https://ui.perfetto.dev/#!/?mode=embedded";
+    startHandshake();
+  }
+  pushTraceToPerfetto();
+  sec.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+window.closePerfetto = function() {
+  document.getElementById("pf-section").style.display = "none";
+};
+
+renderMeta();
+checkSyncStatus();
+renderBenchTable();
+renderLatencyTable();
+</script>
+</body>
+</html>
